@@ -5,6 +5,7 @@ import { useDeferredValue, useMemo, useState } from 'react'
 
 import MemberGenerationView from '@/components/MemberGenerationView'
 import MemberListToolbar from '@/components/MemberListToolbar'
+import { SavedBranches } from '@/components/PersonalBranch'
 import PersonCard from '@/components/PersonCard'
 import { useMemberListView } from '@/context/useMemberListView'
 import { useI18n } from '@/lib/i18n/useI18n'
@@ -14,6 +15,7 @@ import {
   nextVisibleCount,
   takeBatch
 } from '@/utils/batchedList'
+import { lifeYearsLabel } from '@/utils/memberSearch'
 import { listGenerations, matchesPersonFilter } from '@/utils/memberFilters'
 import { sortPersonsByGeneration, sortPersonsFlat } from '@/utils/memberSorting'
 import {
@@ -33,8 +35,9 @@ export default function MemberList({
   relationships?: Relationship[]
   canEdit?: boolean
 }) {
-  const { t } = useI18n()
-  const { setShowCreateMember } = useMemberListView()
+  const { t, locale } = useI18n()
+  const [compact, setCompact] = useState(false)
+  const { setShowCreateMember, setMemberModalId } = useMemberListView()
   const [searchTerm, setSearchTerm] = useState('')
   const [sortOption, setSortOption] = useState('generation_asc')
 
@@ -130,6 +133,7 @@ export default function MemberList({
 
   return (
     <>
+      <SavedBranches people={personMap} />
       <MemberListToolbar
         searchTerm={searchTerm}
         onSearchTermChange={setSearchTerm}
@@ -141,21 +145,51 @@ export default function MemberList({
         canEdit={canEdit}
       />
 
-      {(searchTerm || filterOption !== 'all') && (
+      <div className='-mt-4 mb-4 flex flex-wrap items-center justify-between gap-2'>
         <p
-          className='-mt-4 mb-6 px-1 text-sm text-stone-500'
+          className='px-1 text-sm text-secondary'
           aria-live='polite'>
           {t('showingMembers', {
             shown: filteredPersons.length,
             total: initialPersons.length
           })}
         </p>
-      )}
+        <div className='flex flex-wrap gap-2'>
+          {(searchTerm || filterOption !== 'all') && filteredPersons.length > 0 && (
+            <button type='button' className='min-h-11 px-2 text-sm text-secondary underline'
+              onClick={() => { setSearchTerm(''); setFilterOption('all') }}>
+              {t('clearFilters')}
+            </button>
+          )}
+          <button type='button' aria-pressed={compact} onClick={() => setCompact(!compact)}
+            className='min-h-11 rounded-xl border border-border bg-surface px-3 text-sm text-secondary aria-pressed:bg-amber-50'>
+            {locale === 'vi' ? 'Danh sách gọn' : 'Compact list'}
+          </button>
+        </div>
+      </div>
 
       <div
         className={`transition-opacity duration-150 ${isStale ? 'opacity-60' : ''}`}>
         {sortedPersons.length > 0 ? (
-          deferredSortOption.includes('generation') ? (
+          compact ? (
+            <ul className='divide-y divide-stone-200 rounded-2xl border border-border bg-surface'>
+              {shown.map((person) => {
+                const parents = (parentsOf.get(person.id) ?? []).map(id => personMap.get(id)?.full_name).filter(Boolean)
+                return (
+                  <li key={person.id}>
+                    <button type='button' onClick={() => setMemberModalId(person.id)}
+                      className='flex min-h-12 w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left text-sm hover:bg-amber-50'>
+                      <span className='min-w-0 break-words'>
+                        <span className='block font-medium'>{person.full_name}</span>
+                        {parents.length > 0 && <span className='text-secondary'>{locale === 'vi' ? 'Con của ' : 'Child of '}{parents.join(' & ')}</span>}
+                      </span>
+                      <span className='text-secondary'>{lifeYearsLabel(person, '')}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : deferredSortOption.includes('generation') ? (
             <MemberGenerationView
               sortedPersons={shown}
               generationSort={

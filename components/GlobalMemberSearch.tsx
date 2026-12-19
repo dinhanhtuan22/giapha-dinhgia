@@ -107,6 +107,12 @@ export default function GlobalMemberSearch() {
   }
 
   const optionId = (i: number) => `${listId}-opt-${i}`
+  useEffect(() => {
+    if (open && results.length) {
+      document.getElementById(listId + '-opt-' + active)?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [active, open, listId, results.length])
+
   const loading = !members && !loadError
   let status: string | null = null
   if (loading || query.trim()) {

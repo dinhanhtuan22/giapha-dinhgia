@@ -13,19 +13,19 @@ interface AboutContentProps {
 }
 
 export default function AboutContent({ siteName }: AboutContentProps) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
 
   return (
     <div className='relative flex min-h-screen flex-col bg-neutral selection:bg-amber-200 selection:text-amber-900'>
       <div className='pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#80808008_1px,transparent_1px),linear-gradient(to_bottom,#80808008_1px,transparent_1px)] bg-size-[24px_24px]'></div>
 
-      <div className='absolute top-6 right-6 z-20'>
+      <div className='absolute top-4 right-3 z-20'>
         <LanguageSwitcher />
       </div>
 
-      <Link href='/dashboard' className='btn absolute top-6 left-6 z-20'>
+      <Link href='/' className='btn absolute top-4 left-3 z-20 py-2!'>
         <ArrowLeft className='size-4 transition-transform group-hover:-translate-x-1' />
-        {t('back')}
+        {t('home')}
       </Link>
 
       <div className='relative z-10 mb-10 flex w-full flex-1 flex-col items-center justify-center px-4 py-20'>
@@ -33,17 +33,19 @@ export default function AboutContent({ siteName }: AboutContentProps) {
           initial={{ opacity: 0, scale: 0.98, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           className='w-full max-w-3xl'>
-          <div className='mt-6 mb-8 rounded-3xl border border-stone-200 bg-white p-8 sm:p-12'>
+          <div className='mt-6 mb-8 rounded-3xl border border-stone-200 bg-white p-4 sm:p-8'>
             <div className='mb-6 flex items-center gap-3'>
               <div className='rounded-2xl bg-amber-100/50 p-3 text-amber-700'>
                 <Info className='size-6' />
               </div>
-              <h1 className='title'>{t('aboutTitle')}</h1>
+              <h1 className='title'>{siteName}</h1>
             </div>
 
             <div className='max-w-none'>
               <p className='mb-8 text-sm leading-relaxed text-stone-600'>
-                {t('aboutDescription', { siteName })}
+                {locale === 'vi'
+                  ? 'Gia đình mình cùng lưu giữ phả hệ, hình ảnh và ngày giỗ. Để bổ sung hoặc đính chính thông tin, hãy liên hệ người quản lý gia phả trong dòng họ.'
+                  : 'Our family preserves its lineage, photographs and memorial dates here. Please contact the family administrator to suggest a correction.'}
               </p>
 
               <div className='mt-8 mb-4 flex items-center gap-3 border-t border-stone-100 pt-8'>
@@ -79,10 +81,7 @@ export default function AboutContent({ siteName }: AboutContentProps) {
                     </strong>{' '}
                     {t('dataControlText')}
                   </li>
-                  <li>
-                    <strong className='text-stone-800'>{t('demoTitle')}</strong>{' '}
-                    {t('demoText')}
-                  </li>
+
                 </ul>
               </div>
 
@@ -91,12 +90,12 @@ export default function AboutContent({ siteName }: AboutContentProps) {
                   <Mail className='size-5' />
                 </div>
                 <h2 className='text-xl font-semibold text-stone-900'>
-                  {t('contactTitle')}
+                  {locale === 'vi' ? 'Hỗ trợ phần mềm' : 'Software support'}
                 </h2>
               </div>
 
               <p className='mb-8 text-sm leading-relaxed text-stone-600'>
-                {t('contactText')}
+                {locale === 'vi' ? 'Chỉ gửi góp ý về phần mềm cho tác giả Gia Phả OS. Vui lòng không gửi thông tin cá nhân của gia đình.' : 'Send only software feedback to the authors of Gia Phả OS. Please do not include family data.'}
                 {` `}
                 <a
                   href='mailto:giaphaos@homielab.com'

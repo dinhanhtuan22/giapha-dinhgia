@@ -5,6 +5,7 @@ import { CalendarDays, CalendarPlus, Plus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 
+import MonthCalendar from '@/components/events/MonthCalendar'
 import EventCard from '@/components/events/EventCard'
 import CustomEventModal from '@/components/modal/CustomEventModal'
 import { useI18n } from '@/lib/i18n/useI18n'
@@ -13,6 +14,7 @@ import { canEditCustomEvent } from '@/utils/customEventMutations'
 import { vnToday } from '@/utils/dateHelpers'
 import {
   computeEvents,
+  daysBetween,
   CustomEventRecord,
   FamilyEvent,
   filterVisibleEvents,
@@ -59,7 +61,13 @@ export default function EventsList({
   isAdmin = false
 }: EventsListProps) {
   const router = useRouter()
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
+  const [calendar, setCalendar] = useState(false)
+  const [month, setMonth] = useState(() => {
+    const now = vnToday()
+    return new Date(now.getFullYear(), now.getMonth(), 1)
+  })
+  const [day, setDay] = useState<number | null>(null)
   const [filter, setFilter] = useState<
     'all' | 'birthday' | 'death_anniversary' | 'custom_event' | 'past'
   >('all')
@@ -165,7 +173,19 @@ export default function EventsList({
     [allEvents, showDeceasedBirthdays]
   )
 
+  const monthEvents = useMemo(() => {
+    if (!calendar) return []
+    const now = vnToday()
+    return filterVisibleEvents(computeEvents(persons, customEvents, month), { showDeceasedBirthdays })
+      .filter(event => event.nextOccurrence.getFullYear() === month.getFullYear()
+        && event.nextOccurrence.getMonth() === month.getMonth()
+        && (filter === 'all' || event.type === filter)
+        && !(event.type === 'birthday' && event.originYear && event.originYear > month.getFullYear()))
+      .map(event => ({ ...event, daysUntil: daysBetween(now, event.nextOccurrence) }))
+  }, [calendar, persons, customEvents, month, showDeceasedBirthdays, filter])
+
   const filtered = useMemo(() => {
+    if (calendar) return day ? monthEvents.filter(event => event.nextOccurrence.getDate() === day) : monthEvents
     let result = visibleEvents
     if (filter === 'past') {
       // Past tab: all event types from the past year
@@ -178,7 +198,7 @@ export default function EventsList({
     }
     // Only show upcoming events (daysUntil >= 0) for non-past tabs
     return result.filter(isUpcomingEvent)
-  }, [visibleEvents, filter])
+  }, [visibleEvents, filter, calendar, day, monthEvents])
 
   const visible = filtered.slice(0, showCount)
 
@@ -280,6 +300,13 @@ export default function EventsList({
 
       {/* Controls */}
       <div className='flex flex-col gap-3'>
+        <div className='flex flex-wrap gap-2'>
+          <button type='button' aria-pressed={!calendar} onClick={() => { setCalendar(false); setShowCount(20) }}
+            className='btn-outline min-h-11 py-2! aria-pressed:bg-amber-50'>{t('viewList')}</button>
+          <button type='button' aria-pressed={calendar}
+            onClick={() => { setCalendar(true); setDay(null); setShowCount(20); if (filter === 'past') setFilter('all') }}
+            className='btn-outline min-h-11 py-2! aria-pressed:bg-amber-50'>{locale === 'vi' ? 'Lịch tháng' : 'Monthly calendar'}</button>
+        </div>
         {/* Filter tabs */}
         <div className='flex flex-wrap items-center gap-2'>
           {(
@@ -290,16 +317,17 @@ export default function EventsList({
               { key: 'custom_event', label: t('eventCustom') },
               { key: 'past', label: t('eventPast') }
             ] as const
-          ).map((tab) => (
+          ).filter(tab => !calendar || tab.key !== 'past').map((tab) => (
             <button
               key={tab.key}
               type='button'
               {...toggleButtonProps(tab.label, filter === tab.key)}
               onClick={() => {
+                setDay(null)
                 setFilter(tab.key)
                 setShowCount(20)
               }}
-              className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+              className={`min-h-11 rounded-xl px-3 py-2 text-sm font-medium transition ${
                 filter === tab.key
                   ? filter === 'past'
                     ? 'border border-stone-300 bg-stone-200 text-stone-800'
@@ -334,12 +362,16 @@ export default function EventsList({
         )}
       </div>
 
+      {calendar && (
+        <MonthCalendar events={monthEvents} month={month} day={day}
+          onChange={(date, selected) => { setMonth(date); setDay(selected); setShowCount(20) }} />
+      )}
       {/* Event list */}
       {visible.length === 0 ? (
         <div className='py-16 text-center text-stone-500'>
           <CalendarDays className='mx-auto mb-3 size-10 opacity-40' />
           <p className='font-medium'>{t('noEvents')}</p>
-          <p className='mt-1 text-sm'>{t('noEventsHint')}</p>
+          {!calendar && <p className='mt-1 text-sm'>{t('noEventsHint')}</p>}
         </div>
       ) : (
         <div className='space-y-2.5'>

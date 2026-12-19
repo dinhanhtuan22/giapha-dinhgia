@@ -21,12 +21,12 @@ afterAll(() => {
 })
 
 describe('proxy locale', () => {
-  test('first visit from an English browser renders and stores English', async () => {
+  test('first visit defaults to Vietnamese on an English browser', async () => {
     const req = request({ 'accept-language': 'en-US,en;q=0.9' })
     const res = await proxy(req)
-    expect(req.cookies.get('locale')?.value).toBe('en')
+    expect(req.cookies.get('locale')?.value).toBe('vi')
     const cookie = res.cookies.get('locale')
-    expect(cookie?.value).toBe('en')
+    expect(cookie?.value).toBe('vi')
     expect(cookie?.path).toBe('/')
     expect(cookie?.maxAge).toBe(31536000)
   })
@@ -34,6 +34,13 @@ describe('proxy locale', () => {
   test('first visit from another browser stores Vietnamese', async () => {
     const res = await proxy(request({ 'accept-language': 'fr-FR' }))
     expect(res.cookies.get('locale')?.value).toBe('vi')
+  })
+
+  test('an explicit English choice survives navigation', async () => {
+    const req = request({ cookie: 'locale=en' })
+    const res = await proxy(req)
+    expect(req.cookies.get('locale')?.value).toBe('en')
+    expect(res.cookies.get('locale')).toBeUndefined()
   })
 
   test('a chosen language is kept', async () => {

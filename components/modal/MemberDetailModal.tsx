@@ -50,9 +50,10 @@ export function ModalHeaderActions({
       {isEditing ? (
         /* In edit mode — show back button */
         <button
+          type='button' aria-label={t('backToPrevious')} title={t('backToPrevious')}
           onClick={onBack}
           className='inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-stone-200/50 bg-stone-100/80 px-3 py-2.5 text-sm font-medium text-stone-700 transition-colors duration-300 hover:bg-stone-200'>
-          <ArrowLeft className='size-4' />
+          <ArrowLeft className='size-4' aria-hidden='true' />
           <span className='hidden sm:inline'>{t('backToPrevious')}</span>
         </button>
       ) : (
@@ -67,13 +68,14 @@ export function ModalHeaderActions({
             {canEdit && (
               <>
                 <Link
+                  aria-label={t('view')} title={t('view')}
                   href={`/dashboard/members/${person.id}`}
                   className='btn-amber text-sm'>
-                  <ExternalLink className='size-4' />
+                  <ExternalLink className='size-4' aria-hidden='true' />
                   <span className='hidden sm:inline'>{t('view')}</span>
                 </Link>
-                <button onClick={onStartEdit} className='btn-amber text-sm'>
-                  <Edit2 className='size-4' />
+                <button type='button' aria-label={t('editMember')} title={t('editMember')} onClick={onStartEdit} className='btn-amber text-sm'>
+                  <Edit2 className='size-4' aria-hidden='true' />
                   <span className='hidden sm:inline'>{t('editMember')}</span>
                 </button>
               </>
@@ -83,9 +85,9 @@ export function ModalHeaderActions({
       )}
       <button
         onClick={onClose}
-        className='flex size-10 items-center justify-center rounded-full border border-stone-200/50 bg-stone-100/80 text-stone-600 transition-colors hover:bg-stone-200 hover:text-stone-900'
-        aria-label={t('close')}>
-        <X className='size-5' />
+        className='flex size-11 items-center justify-center rounded-full border border-stone-200/50 bg-stone-100/80 text-stone-600 transition-colors hover:bg-stone-200 hover:text-stone-900'
+        type='button' title={t('close')} aria-label={t('close')}>
+        <X className='size-5' aria-hidden='true' />
       </button>
     </div>
   )

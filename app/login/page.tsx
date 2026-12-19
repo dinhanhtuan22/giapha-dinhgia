@@ -25,7 +25,7 @@ import { oauthRedirectTo, safeNextPath } from '@/utils/safeNextPath'
 import { createClient } from '@/utils/supabase/client'
 
 export default function LoginPage() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   // Client-only value via useSyncExternalStore so SSR and client render
   // identically without an extra effect-driven render.
   const isDemo = useSyncExternalStore(
@@ -276,7 +276,7 @@ export default function LoginPage() {
 
             <AuthAlerts error={error} successMessage={successMessage} />
 
-            {ssoError && <p role='alert' className='text-sm text-error'>{t('ssoError')}</p>}
+            {ssoError && <p role='alert' className='text-sm text-error'>{locale === 'vi' ? 'Chưa thể đăng nhập bằng tài khoản này. Hãy thử bằng email.' : 'Sign-in unavailable. Try using email.'}</p>}
 
             <div className='flex flex-col gap-2 pt-1'>
               <AuthSubmitButton loading={loading} isLogin={isLogin} />

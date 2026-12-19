@@ -71,7 +71,7 @@ export default function MemberGenerationView({
                   <div
                     key={idx}
                     className='pt-3 [contain-intrinsic-size:auto_480px] [content-visibility:auto]'>
-                    <div className='relative rounded-[2.5rem] border border-stone-300 bg-white p-5 sm:p-8'>
+                    <div className='relative rounded-3xl border border-stone-300 bg-white p-3 sm:p-6'>
                       <FamilyLabel
                         famPersons={famPersons}
                         familyIndex={idx}

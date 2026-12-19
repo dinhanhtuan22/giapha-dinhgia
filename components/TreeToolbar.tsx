@@ -53,7 +53,7 @@ export function TreeToolbarControls({
           type='button'
           onClick={handleResetZoom}
           className='h-full min-w-12.5 border-x border-stone-200/50 px-2 text-center text-sm font-medium text-stone-600 transition-colors hover:bg-stone-100/50'
-          aria-label={t('resetZoom')} title={t('resetZoom')}>
+          title={t('resetZoom')}>
           {Math.round(scale * 100)}%
         </button>
         <button

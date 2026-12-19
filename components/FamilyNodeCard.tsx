@@ -64,7 +64,7 @@ function PersonName({
     return (
       <button
         type='button'
-        className='cursor-pointer text-center text-sm leading-tight font-medium text-stone-800 transition-colors group-hover:text-amber-700 hover:underline sm:text-sm md:text-sm'
+        className='cursor-pointer text-center text-sm leading-snug break-words font-medium text-stone-800 transition-colors group-hover:text-amber-700 hover:underline sm:text-sm md:text-sm'
         title={person.full_name}
         onClick={(e) => {
           e.stopPropagation()
@@ -78,7 +78,7 @@ function PersonName({
 
   return (
     <div
-      className='cursor-pointer text-center text-sm leading-tight font-medium text-stone-800 transition-colors group-hover:text-amber-800 sm:text-sm md:text-sm'
+      className='cursor-pointer text-center text-sm leading-snug break-words font-medium text-stone-800 transition-colors group-hover:text-amber-800 sm:text-sm md:text-sm'
       title={person.full_name}>
       {nameText}
     </div>
@@ -105,7 +105,7 @@ function FamilyNodeCard({
 
   const content = (
     <div
-      className={`group relative flex h-full flex-col items-center justify-start rounded-3xl px-1 py-2 transition-[translate,box-shadow] duration-300 hover:-translate-y-1 ${isDeceased ? 'opacity-80 grayscale-[0.4]' : ''} ${showAvatar ? 'w-20 bg-surface hover:shadow-soft-hover sm:w-24 md:w-28' : 'px-3'} `}>
+      className={`group relative flex h-full flex-col items-center justify-start rounded-3xl px-1 py-2 transition-[translate,box-shadow] duration-300 hover:-translate-y-1 ${isDeceased ? 'opacity-80 grayscale-[0.4]' : ''} ${showAvatar ? 'w-24 bg-surface hover:shadow-soft-hover sm:w-24 md:w-28' : 'px-3'} `}>
       {onClickCard && (
         <button
           type='button'

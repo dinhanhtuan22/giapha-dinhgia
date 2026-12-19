@@ -29,6 +29,7 @@ import {
   getFilteredTreeData
 } from '@/utils/treeHelpers'
 
+import TreeOverview from './TreeOverview'
 import TreeToolbar from './TreeToolbar'
 
 const DEFAULT_AUTO_COLLAPSE_LEVEL = 4
@@ -287,6 +288,7 @@ export default function FamilyTree({
 
   return (
     <div className='relative h-full w-full'>
+      <TreeOverview viewport={containerRef} tree={treeRef} scale={scale} />
       <TreeToolbar
         scale={scale}
         handleZoomIn={handleZoomIn}
@@ -346,7 +348,7 @@ export default function FamilyTree({
         is narrower than the screen.
       */}
         <div
-          className='mx-auto'
+          className='mx-auto overflow-clip'
           style={
             naturalSize
               ? {

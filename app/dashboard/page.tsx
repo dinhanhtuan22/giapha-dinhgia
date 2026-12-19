@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  BookOpen,
   ArrowUpCircle,
   BarChart2,
   Cake,
@@ -93,28 +94,16 @@ export default async function DashboardLaunchpad() {
   /* ── Feature lists ────────────────────────────────────────────── */
   const publicFeatures: Feature[] = [
     {
-      title: t('familyTree'),
-      description: t('familyTreeDescription'),
-      icon: Network,
-      href: '/dashboard/members?view=tree'
-    },
-    {
-      title: t('kinship'),
-      description: t('kinshipDescription'),
-      icon: GitMerge,
-      href: '/dashboard/kinship'
+      title: t('lineageBookTitle'),
+      description: locale === 'vi' ? 'Đọc phả ký theo từng thế hệ.' : 'Read the family record generation by generation.',
+      icon: BookOpen,
+      href: '/dashboard/lineage/book'
     },
     {
       title: t('statsPageTitle'),
       description: t('statisticsDescription'),
       icon: BarChart2,
       href: '/dashboard/stats'
-    },
-    {
-      title: t('galleryTitle'),
-      description: t('galleryDescriptionShort'),
-      icon: ImageIcon,
-      href: '/dashboard/gallery'
     },
     {
       title: t('about'),

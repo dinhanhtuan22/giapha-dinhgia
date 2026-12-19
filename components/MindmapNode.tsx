@@ -256,7 +256,7 @@ export function ExpandToggle({
       type='button'
       {...EXPORT_IGNORE_PROPS}
       // The visible box stays 20px; ::after widens the touch target to 40px
-      className="relative flex size-5 items-center justify-center rounded border border-stone-200 bg-white text-stone-500 transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-amber-50 hover:text-amber-600"
+      className="relative flex size-5 items-center justify-center rounded border border-stone-200 bg-white text-stone-500 transition-colors after:absolute after:-inset-3 after:content-[''] hover:bg-amber-50 hover:text-amber-600"
       title={isExpanded ? t('collapse') : t('expand')}
       aria-label={t('branchOf', { name })}
       aria-expanded={isExpanded}>

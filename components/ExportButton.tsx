@@ -337,7 +337,7 @@ export default function ExportButton({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.15, ease: 'easeOut' }}
-            className='absolute top-full right-0 z-50 mt-2 max-h-[60dvh] w-64 overflow-y-auto overscroll-contain rounded-2xl border border-stone-200/60 bg-white/90 py-2 backdrop-blur-xl sm:right-auto sm:left-0'>
+            className='map-menu absolute top-full right-0 z-50 mt-2 max-h-[60dvh] w-64 overflow-y-auto overscroll-contain rounded-2xl border border-stone-200/60 bg-white/90 py-2 backdrop-blur-xl'>
             <button
               type='button'
               onClick={() => handleExport('png')}
@@ -372,7 +372,7 @@ export default function ExportButton({
             initial={{ opacity: 0, scale: 0.95, y: -10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: -10 }}
-            className='absolute top-full right-0 z-50 mt-2 flex w-64 flex-col gap-1 rounded-lg border border-red-200 bg-red-50 p-3'>
+            className='map-menu absolute top-full right-0 z-50 mt-2 flex w-64 flex-col gap-1 rounded-lg border border-red-200 bg-red-50 p-3'>
             <div className='flex items-start justify-between'>
               <div className='flex items-start gap-2'>
                 <AlertCircle className='mt-0.5 h-4 w-4 shrink-0 text-red-500' />
