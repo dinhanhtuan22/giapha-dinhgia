@@ -4,6 +4,7 @@ import React from 'react'
 
 import config from '@/app/config'
 import DashboardHeader from '@/components/DashboardHeader'
+import FamilyNavigation from '@/components/FamilyNavigation'
 import Footer from '@/components/Footer'
 import LanguageSwitcher from '@/components/LanguageSwitcher'
 import LogoutButton from '@/components/LogoutButton'
@@ -28,7 +29,7 @@ export default async function DashboardLayout({
     return (
       <div className='flex min-h-screen flex-col bg-neutral font-sans text-primary'>
         <header className='sticky top-0 z-30 border-b border-stone-200 bg-white/80 transition-colors duration-200'>
-          <div className='mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8'>
+          <div className='mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6 lg:px-8'>
             <div className='flex items-center gap-4'>
               <Link href='/' className='group flex items-center gap-2'>
                 <h1 className='font-serif text-xl font-semibold text-stone-800 transition-colors group-hover:text-amber-700 sm:text-2xl'>
@@ -76,8 +77,11 @@ export default async function DashboardLayout({
 
   return (
     <UserProvider user={user} profile={profile}>
-      <div className='flex min-h-screen flex-col bg-neutral font-sans text-primary print:bg-white'>
+      <div className='family-shell flex min-h-dvh flex-col bg-neutral font-sans text-primary print:bg-white'>
         <DashboardHeader />
+        <React.Suspense fallback={null}>
+          <FamilyNavigation />
+        </React.Suspense>
         {children}
         <Footer
           className='mt-auto border-t border-stone-200 bg-white'

@@ -18,6 +18,8 @@ import Link from 'next/link'
 import { usePopupMenu } from '@/hooks/usePopupMenu'
 import { useI18n } from '@/lib/i18n/useI18n'
 
+import LanguageSwitcher from './LanguageSwitcher'
+import ReadingSize from './ReadingSize'
 import LogoutButton from './LogoutButton'
 import { useUser } from './UserProvider'
 
@@ -43,7 +45,7 @@ export default function HeaderMenu() {
       hover: 'hover:bg-amber-50 hover:text-amber-700'
     },
     {
-      href: '/dashboard/members',
+      href: '/dashboard/members?view=tree',
       icon: Network,
       label: t('familyTree'),
       hover: 'hover:bg-amber-50 hover:text-amber-700'
@@ -102,8 +104,9 @@ export default function HeaderMenu() {
         ref={buttonRef}
         {...buttonProps}
         aria-label={t('account')}
+        title={t('account')}
         onClick={toggle}
-        className='flex items-center gap-2 rounded-full border border-transparent py-1.5 pr-4 pl-2 transition-colors duration-200 hover:border-stone-200 hover:bg-stone-100'>
+        className='flex items-center gap-2 rounded-full border border-transparent py-1.5 px-1.5 sm:pr-4 sm:pl-2 transition-colors duration-200 hover:border-stone-200 hover:bg-stone-100'>
         <div className='flex size-8 items-center justify-center rounded-full bg-linear-to-br from-amber-200 to-amber-100 font-medium text-amber-800 shadow-sm ring-1 ring-amber-300/50'>
           {userEmail ? (
             userEmail.charAt(0).toUpperCase()
@@ -112,7 +115,8 @@ export default function HeaderMenu() {
           )}
         </div>
         <ChevronDown
-          className={`size-4 text-stone-500 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}
+          aria-hidden='true'
+          className={`hidden size-4 sm:block text-stone-500 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}
         />
       </button>
 
@@ -124,7 +128,7 @@ export default function HeaderMenu() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.15, ease: 'easeOut' }}
-            className='absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-3xl border border-border bg-surface py-2'>
+            className='absolute right-0 z-50 mt-2 max-h-[calc(100dvh-6rem)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-3xl border border-border bg-surface py-2'>
             <div className='border-b border-stone-100 bg-stone-50/50 px-4 py-3'>
               <p className='mb-0.5 text-sm font-medium text-stone-500'>
                 {t('account')}
@@ -134,6 +138,8 @@ export default function HeaderMenu() {
               </p>
             </div>
             <div className='py-1'>
+              <div className='px-4 py-2 md:hidden'><LanguageSwitcher /></div>
+              <ReadingSize />
               {links.map(({ href, icon: Icon, label, hover }) => (
                 <Link
                   key={href}

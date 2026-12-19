@@ -1,13 +1,15 @@
 'use client'
 
+import { CornerUpLeft, Maximize2, Minimize2, TreeDeciduous } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import MemberList from '@/components/MemberList'
 import RootSelector from '@/components/RootSelector'
 import { useMemberListView } from '@/context/useMemberListView'
 import { useI18n } from '@/lib/i18n/useI18n'
+import { memberSearchCache } from '@/utils/memberSearchCache'
 import { Person, Relationship } from '@/types'
 import {
   pickDefaultRootId,
@@ -50,6 +52,31 @@ export default function MembersViews({
 }: MembersViewsProps) {
   const { view: currentView, rootId, setRootId } = useMemberListView()
   const searchParams = useSearchParams()
+  const { locale } = useI18n()
+  const vi = locale === 'vi'
+  const [focused, setFocused] = useState(false)
+  const [previousRoot, setPreviousRoot] = useState<string | null>(null)
+  const focusLabel = focused
+    ? (vi ? 'Thoát toàn màn hình' : 'Exit full screen')
+    : (vi ? 'Toàn màn hình' : 'Full screen')
+
+  useEffect(() => {
+    if (!focused) return
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) setFocused(false)
+    }
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [focused])
+
+  // Reuse the already authorized list for quick search. Never cache avatar URLs.
+  useEffect(() => {
+    memberSearchCache.set(persons.map(({ id, full_name, other_names, birth_year, death_year, death_lunar_year, is_deceased }) =>
+      ({ id, full_name, other_names, birth_year, death_year, death_lunar_year, is_deceased })
+    ))
+  }, [persons])
+
+  const ancestor = useMemo(() => pickDefaultRootId(persons, relationships), [persons, relationships])
 
   // Prepare map and roots for tree views
   const { personsMap, roots, defaultRootId } = useMemo(() => {
@@ -60,7 +87,7 @@ export default function MembersViews({
 
     // If no rootId is provided, open on the earliest ancestor
     if (!finalRootId || !pMap.has(finalRootId)) {
-      finalRootId = pickDefaultRootId(persons, relationships) ?? null
+      finalRootId = ancestor ?? null
     }
 
     let calculatedRoots: Person[] = []
@@ -73,7 +100,7 @@ export default function MembersViews({
       roots: calculatedRoots,
       defaultRootId: finalRootId
     }
-  }, [persons, relationships, rootId])
+  }, [persons, ancestor, rootId])
 
   const activeRootId = resolveRootId(rootId, personsMap, defaultRootId)
 
@@ -96,19 +123,42 @@ export default function MembersViews({
 
   return (
     <>
-      <main className='flex flex-1 flex-col overflow-auto bg-stone-50/50'>
+      <main className={`flex flex-1 flex-col overflow-auto bg-stone-50/50 ${currentView !== 'list' && activeRootId ? (focused ? 'family-map is-focused' : 'family-map') : ''}`}>
         {currentView !== 'list' && persons.length > 0 && activeRootId && (
-          <div className='relative z-20 mx-auto flex w-full max-w-7xl flex-col flex-wrap items-center gap-4 px-4 pt-6 pb-2 sm:flex-row sm:justify-between sm:px-6 lg:px-8'>
-            <RootSelector persons={persons} currentRootId={activeRootId} />
+          <div className='relative z-20 mx-auto flex w-full max-w-7xl shrink-0 flex-wrap items-center justify-center gap-2 px-2 py-2 md:justify-between md:px-4'>
+            <div className='flex w-full min-w-0 items-center gap-1 md:w-auto'>
+              <RootSelector persons={persons} currentRootId={activeRootId}
+                onBeforeChange={() => setPreviousRoot(activeRootId)} />
+              {ancestor && activeRootId !== ancestor && (
+                <button type='button' className='grid size-11 shrink-0 place-items-center rounded-full border border-border bg-surface'
+                  title={vi ? 'Về tổ tiên đầu tiên' : 'Earliest ancestor'}
+                  aria-label={vi ? 'Về tổ tiên đầu tiên' : 'Earliest ancestor'}
+                  onClick={() => { setPreviousRoot(activeRootId); setRootId(ancestor) }}>
+                  <TreeDeciduous className='size-5' aria-hidden='true' />
+                </button>
+              )}
+              {previousRoot && previousRoot !== activeRootId && personsMap.has(previousRoot) && (
+                <button type='button' className='grid size-11 shrink-0 place-items-center rounded-full border border-border bg-surface'
+                  title={vi ? 'Nhánh trước' : 'Previous branch'} aria-label={vi ? 'Nhánh trước' : 'Previous branch'}
+                  onClick={() => { setRootId(previousRoot); setPreviousRoot(activeRootId) }}>
+                  <CornerUpLeft className='size-5' aria-hidden='true' />
+                </button>
+              )}
+              <button type='button' className='grid size-11 shrink-0 place-items-center rounded-full border border-border bg-surface'
+                aria-label={focusLabel} title={focusLabel} aria-pressed={focused}
+                onClick={() => setFocused(!focused)}>
+                {focused ? <Minimize2 className='size-5' aria-hidden='true' /> : <Maximize2 className='size-5' aria-hidden='true' />}
+              </button>
+            </div>
             <div
               id='tree-toolbar-portal'
-              className='flex flex-wrap items-center justify-center gap-2'
+              className='flex max-w-full flex-wrap items-center justify-center gap-2'
             />
           </div>
         )}
 
         {currentView === 'list' && (
-          <div className='relative z-10 mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8'>
+          <div className='relative z-10 mx-auto w-full max-w-7xl px-3 py-3 sm:px-6 lg:px-8'>
             <MemberList
               initialPersons={persons}
               relationships={relationships}
@@ -117,7 +167,7 @@ export default function MembersViews({
           </div>
         )}
 
-        <div className='relative z-10 w-full flex-1'>
+        <div className='map-stage relative z-10 w-full flex-1'>
           {currentView === 'tree' && (
             <FamilyTree
               personsMap={personsMap}

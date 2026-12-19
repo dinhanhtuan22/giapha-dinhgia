@@ -1,6 +1,6 @@
 'use client'
 
-import { Search } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useMemo, useState } from 'react'
 
@@ -52,7 +52,11 @@ export default function GlobalMemberSearch() {
     // Stale-while-revalidate: the list already on screen stays while it is
     // reloaded in the background when older than the TTL (or cleared by an edit).
     const cached = memberSearchCache.get()
-    if (cached && memberSearchCache.isFresh()) return
+    if (cached && memberSearchCache.isFresh()) {
+      setMembers(cached)
+      setLoadError(null)
+      return
+    }
     let cancelled = false
     const supabase = createClient()
     fetchAllRows<SearchableMember>((from, to) =>
@@ -92,7 +96,7 @@ export default function GlobalMemberSearch() {
     if (isImeComposing(e)) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setActive((i) => Math.min(i + 1, results.length - 1))
+      setActive((i) => Math.max(0, Math.min(i + 1, results.length - 1)))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setActive((i) => Math.max(i - 1, 0))
@@ -119,18 +123,24 @@ export default function GlobalMemberSearch() {
         aria-haspopup='dialog'
         aria-keyshortcuts='Control+K Meta+K'
         title={t('globalSearchOpen')}
-        className='inline-flex size-10 items-center justify-center rounded-full border border-stone-200 bg-white/70 text-stone-600 transition-colors hover:text-amber-700'>
+        className='inline-flex size-11 items-center justify-center rounded-full border border-stone-200 bg-white/70 text-stone-600 transition-colors hover:text-amber-700'>
         <Search className='size-4' aria-hidden='true' />
       </button>
       {open && (
         <dialog
           ref={dialogRef}
           aria-label={t('globalSearchTitle')}
-          className='items-start justify-center bg-black/40 p-4 pt-[15vh] outline-none open:flex'
+          className='items-start justify-center bg-black/40 p-3 sm:pt-[10dvh] outline-none open:flex'
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) close()
           }}>
-          <div className='w-full max-w-lg rounded-2xl border border-border bg-surface p-3 shadow-xl'>
+          <div className='max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface p-3'>
+            <div className='mb-2 flex items-center justify-between gap-2'>
+              <h2 className='font-serif text-xl font-semibold'>{t('globalSearchTitle')}</h2>
+              <button type='button' title={t('close')} aria-label={t('close')} onClick={close} className='grid size-11 place-items-center rounded-full hover:bg-neutral'>
+                <X className='size-5' aria-hidden='true' />
+              </button>
+            </div>
             <input
               data-autofocus
               type='text'
@@ -155,7 +165,7 @@ export default function GlobalMemberSearch() {
               id={listId}
               role='listbox'
               aria-label={t('globalSearchTitle')}
-              className='mt-2 max-h-80 overflow-y-auto'>
+              className='mt-2 max-h-[45dvh] overflow-y-auto'>
               {results.map(({ member, years }, i) => (
                 <li
                   key={member.id}
@@ -169,7 +179,7 @@ export default function GlobalMemberSearch() {
                       ? 'bg-amber-50 text-amber-800'
                       : 'text-stone-700'
                   }`}>
-                  <span className='truncate font-medium'>
+                  <span className='line-clamp-2 font-medium'>
                     {member.full_name}
                   </span>
                   {years && (

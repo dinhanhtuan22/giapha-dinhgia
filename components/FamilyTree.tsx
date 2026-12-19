@@ -19,6 +19,7 @@ import { useMemberListView } from '@/context/useMemberListView'
 import { usePanZoom } from '@/hooks/usePanZoom'
 import { useI18n } from '@/lib/i18n/useI18n'
 import { Person, Relationship } from '@/types'
+import { clampScale } from '@/utils/pinchZoom'
 import { createCollapseStore } from '@/utils/treeCollapseStore'
 import {
   buildAdjacencyLists,
@@ -237,36 +238,32 @@ export default function FamilyTree({
     }
   }, [])
 
-  const handleCenter = centerTree
+  const handleCenter = () => {
+    centerTree()
+    if (containerRef.current) containerRef.current.scrollTop = 0
+  }
+  const handleFit = () => {
+    const viewport = containerRef.current
+    if (!viewport || !naturalSize) return
+    const factor = Math.min(viewport.clientWidth / naturalSize.width, viewport.clientHeight / naturalSize.height, 1)
+    zoomTo(clampScale(Math.floor(factor * 100) / 100))
+    requestAnimationFrame(handleCenter)
+  }
 
   const hasTree = roots.length > 0
-  // Choose a readable starting scale once. Rotation and split-screen resizing
-  // should preserve manual zoom and the branch at the centre of the viewport.
-  const initialized = useRef(false)
+  // Start at native text size. Only an explicit zoom or fit changes the scale.
   useLayoutEffect(() => {
     const viewport = containerRef.current
-    const tree = treeRef.current
-    if (!viewport || !tree) return
-
-    let previousWidth = 0
-    const resize = () => {
-      const width = viewport.clientWidth
-      if (!width || !tree.offsetWidth) return
-      if (!initialized.current) {
-        initialized.current = true
-        const minimum = width < 640 ? 0.8 : width < 1024 ? 0.9 : 1
-        const fit = width / tree.offsetWidth
-        zoomTo(Math.min(1, Math.max(minimum, fit)), { x: 0, y: 0 })
-      } else if (previousWidth && previousWidth !== width) {
-        viewport.scrollLeft += (previousWidth - width) / 2
-      }
-      previousWidth = width
-    }
-    resize()
-    const observer = new ResizeObserver(resize)
+    if (!viewport) return
+    let width = viewport.clientWidth
+    const observer = new ResizeObserver(() => {
+      const next = viewport.clientWidth
+      if (width && next && next !== width) viewport.scrollLeft += (width - next) / 2
+      width = next
+    })
     observer.observe(viewport)
     return () => observer.disconnect()
-  }, [hasTree, zoomTo])
+  }, [hasTree])
 
   useEffect(() => {
     const el = treeRef.current
@@ -296,6 +293,7 @@ export default function FamilyTree({
         handleZoomOut={handleZoomOut}
         handleResetZoom={handleResetZoom}
         handleCenter={handleCenter}
+        handleFit={handleFit}
         hideExpandButtons={hideExpandButtons}
         setHideExpandButtons={setHideExpandButtons}
         autoCollapseLevel={autoCollapseLevel}

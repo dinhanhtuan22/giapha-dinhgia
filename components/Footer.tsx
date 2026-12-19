@@ -15,14 +15,14 @@ export default function Footer({
 
   return (
     <footer
-      className={`py-8 text-center text-sm text-stone-500 ${className} backdrop-blur-sm print:hidden`}>
+      className={`py-4 text-center text-sm text-stone-500 ${className} backdrop-blur-sm print:hidden`}>
       <div className='mx-auto max-w-7xl px-4'>
         {showDisclaimer && (
           <p className='mb-4 inline-block rounded-full border border-amber-200/50 bg-amber-50 px-3 py-1 text-sm text-amber-800/80'>
             {t('footerDisclaimer')}
           </p>
         )}
-        <p className='flex items-center justify-center gap-2 opacity-80 transition-opacity hover:opacity-100'>
+        <p className='flex flex-wrap items-center justify-center gap-2 opacity-80 transition-opacity hover:opacity-100'>
           <a
             href='https://github.com/homielab/giapha-os'
             target='_blank'

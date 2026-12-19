@@ -57,7 +57,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function DashboardLaunchpad() {
-  const [{ t }, isAdmin, supabase] = await Promise.all([
+  const [{ t, locale }, isAdmin, supabase] = await Promise.all([
     getServerTranslations(),
     getIsAdmin(),
     getSupabase()
@@ -96,7 +96,7 @@ export default async function DashboardLaunchpad() {
       title: t('familyTree'),
       description: t('familyTreeDescription'),
       icon: Network,
-      href: '/dashboard/members'
+      href: '/dashboard/members?view=tree'
     },
     {
       title: t('kinship'),
@@ -153,8 +153,22 @@ export default async function DashboardLaunchpad() {
 
   return (
     <main className='mx-auto flex w-full max-w-7xl flex-1 flex-col p-4 sm:p-8'>
+      <h1 className='title mb-4'>{locale === 'vi' ? 'Gia đình mình' : 'Our family'}</h1>
+      <div className='mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4'>
+        {[
+          { href: '/dashboard/members?view=tree', title: t('familyTree'), icon: Network },
+          { href: '/dashboard/members?view=list', title: t('viewList'), icon: Users },
+          { href: '/dashboard/kinship', title: t('kinship'), icon: GitMerge },
+          { href: '/dashboard/gallery', title: t('galleryTitle'), icon: ImageIcon }
+        ].map(({ href, title, icon: Icon }) => (
+          <Link key={href} prefetch={false} href={href} className='flex items-center gap-2 rounded-xl border border-border bg-surface p-3 text-sm font-medium hover:bg-amber-50'>
+            <Icon className='size-5 shrink-0 text-amber-700' aria-hidden='true' />
+            {title}
+          </Link>
+        ))}
+      </div>
       {/* ── Today's Date & Upcoming Events ─────────────────── */}
-      <section className='group relative mb-10 block overflow-hidden rounded-3xl border border-stone-200/60 bg-white transition-colors duration-300 focus-within:border-stone-400 hover:border-stone-400'>
+      <section className='group relative mb-6 block overflow-hidden rounded-3xl border border-stone-200/60 bg-white transition-colors duration-300 focus-within:border-stone-400 hover:border-stone-400'>
         {/* Subtle background flair */}
         <div className='pointer-events-none absolute top-0 right-0 h-64 w-64 translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-50/50 opacity-50 blur-3xl'></div>
 
