@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 :root {
   --background: #ffffff;
@@ -53,58 +53,157 @@ select {
   cursor: pointer;
 }
 
-/* Design System Buttons */
+/* Visible keyboard focus (amber is the design system's focus color) */
+:where(a, button, select, summary, [role='button'], [tabindex]):focus-visible {
+  outline: 2px solid var(--color-tertiary);
+  outline-offset: 2px;
+}
+
+/* Printing a member profile: plain white A4 page, no chrome */
+@media print {
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000;
+  }
+
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Keep photos and cards in one piece across page breaks */
+  img,
+  li,
+  section > div {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+}
+
+/* Respect users who ask for less motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Modals are native <dialog>s opened with showModal() (hooks/useModalA11y.ts).
+   Each one is a full-viewport layer that paints its own scrim and panel. */
+@layer base {
+  dialog:modal {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    background: transparent;
+    color: inherit;
+    /* Scroll gestures in the dialog do not reach the page behind it */
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    background: transparent;
+    /* A scroll container, so overscroll-behavior applies */
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Family tree: a branch the user just expanded fades and slides in.
+   Opacity and translate only, so nothing around it re-lays out. */
+.tree-branch-enter {
+  transition:
+    opacity 200ms ease-out,
+    translate 200ms ease-out;
+}
+@starting-style {
+  .tree-branch-enter {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tree-branch-enter {
+    translate: none;
+  }
+  @starting-style {
+    .tree-branch-enter {
+      translate: none;
+    }
+  }
+}
+
+/* Design system buttons */
 .btn-primary {
-  @apply inline-flex items-center justify-center shrink-0 gap-1.5 px-4 py-4 bg-primary text-surface rounded-xl hover:bg-[#292524] transition-all duration-300 font-medium hover:-translate-y-1 hover:shadow-soft-hover;
+  @apply inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-4 text-sm font-medium text-surface transition duration-300 hover:-translate-y-1 hover:bg-[#292524] hover:shadow-soft-hover;
 }
 
 .btn-amber {
-  @apply inline-flex items-center justify-center shrink-0 gap-1.5 px-3 py-2.5 bg-tertiary text-primary rounded-full transition-all duration-300 font-medium hover:-translate-y-1 hover:shadow-soft-hover;
+  @apply inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-tertiary px-3 py-2.5 text-sm font-medium text-primary transition duration-300 hover:-translate-y-1 hover:shadow-soft-hover;
 }
 
 .btn-outline,
 .btn {
-  @apply inline-flex items-center justify-center shrink-0 gap-1.5 px-4 py-4 bg-transparent text-secondary rounded-xl border border-border hover:bg-neutral transition-all duration-300 font-medium hover:-translate-y-1 hover:shadow-soft-hover;
+  @apply inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-border bg-transparent px-4 py-4 text-sm font-medium text-secondary transition-colors duration-300 hover:-translate-y-1 hover:bg-neutral;
 }
 
 .btn-secondary {
-  @apply inline-flex items-center justify-center shrink-0 gap-1.5 px-4 py-4 bg-secondary text-surface rounded-xl hover:bg-stone-700 transition-all duration-300 font-medium hover:-translate-y-1 hover:shadow-soft-hover;
+  @apply inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-secondary px-4 py-4 text-sm font-medium text-surface transition duration-300 hover:-translate-y-1 hover:bg-stone-700 hover:shadow-soft-hover;
 }
 
 .badge-error {
-  @apply inline-flex items-center px-2 py-1 bg-error text-surface rounded-sm text-xs font-medium;
+  @apply inline-flex items-center rounded-sm bg-error px-2 py-1 text-sm font-medium text-surface;
 }
 
 .card-feature {
-  @apply bg-white/70 backdrop-blur-xl rounded-3xl p-[32px] shadow-soft hover:-translate-y-1 hover:shadow-soft-hover transition-all duration-300;
+  @apply rounded-3xl bg-white/70 p-[32px] shadow-soft backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:shadow-soft-hover;
 }
 
 .title {
-  @apply text-2xl sm:text-3xl font-serif font-bold text-primary;
+  @apply font-serif text-2xl font-semibold text-primary;
 }
 
-/* Typography Overrides */
+/* Typography scale: content is 14px; 16px and above are headings. */
 .headline-display {
-  @apply font-serif text-[64px] font-bold leading-[1.1] tracking-[-0.02em];
+  @apply font-serif text-[64px] leading-[1.1] font-semibold;
 }
+
 .headline-lg {
-  @apply font-serif text-[30px] font-bold leading-[1.2];
+  @apply font-serif text-[30px] leading-[1.2] font-semibold;
 }
+
 .headline-md {
-  @apply font-serif text-[24px] font-semibold leading-[1.3];
+  @apply font-serif text-[24px] leading-[1.3] font-semibold;
 }
-.body-lg {
-  @apply font-sans text-[18px] font-normal leading-[1.6];
-}
-.body-md {
-  @apply font-sans text-[16px] font-normal leading-[1.5];
-}
+
+.body-lg,
+.body-md,
 .body-sm {
-  @apply font-sans text-[14px] font-normal leading-[1.4];
+  @apply font-sans text-sm leading-[1.5] font-normal;
 }
+
 .label-lg {
-  @apply font-sans text-[14px] font-semibold leading-[1];
+  @apply font-sans text-sm leading-[1.4] font-semibold;
 }
+
 .label-md {
-  @apply font-sans text-[12px] font-medium leading-[1];
+  @apply font-sans text-sm leading-[1.4] font-medium;
 }

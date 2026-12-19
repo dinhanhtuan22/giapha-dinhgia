@@ -1,321 +1,321 @@
-import { getTodayLunar } from "@/utils/dateHelpers";
-import { computeEvents } from "@/utils/eventHelpers";
-import { getIsAdmin, getSupabase } from "@/utils/supabase/queries";
 import {
   ArrowRight,
+  ArrowUpCircle,
   BarChart2,
   Cake,
   CalendarDays,
   Database,
   Flower2,
   GitMerge,
+  Image as ImageIcon,
+  Info,
+  ListOrdered,
   Network,
   Star,
   Users,
-  Image as ImageIcon,
-  Info,
-} from "lucide-react";
-import Link from "next/link";
+  type LucideIcon
+} from 'lucide-react'
+import type { Metadata } from 'next'
+import Link from 'next/link'
+
+import { getServerTranslations } from '@/lib/i18n/server'
+import { getTodayLunar, vnToday } from '@/utils/dateHelpers'
+import { eventTitle } from '@/utils/eventCardLabels'
+import {
+  computeEvents,
+  eventHref,
+  filterVisibleEvents,
+  formatLunarDateLabel
+} from '@/utils/eventHelpers'
+import { EVENT_PERSON_COLUMNS, EVENT_PERSON_FILTER } from '@/utils/eventPersons'
+import { fetchAllRowsOrThrow } from '@/utils/supabase/fetchAll'
+import { getIsAdmin, getSupabase } from '@/utils/supabase/queries'
 
 /* ── Event type helpers ───────────────────────────────────────────── */
 const eventTypeConfig = {
   birthday: {
     icon: Cake,
-    label: "Sinh nhật",
-    color: "text-amber-600",
-    bg: "bg-amber-50",
+    color: 'text-amber-600',
+    bg: 'bg-amber-50'
   },
   death_anniversary: {
     icon: Flower2,
-    label: "Ngày giỗ",
-    color: "text-purple-600",
-    bg: "bg-purple-50",
+    color: 'text-purple-600',
+    bg: 'bg-purple-50'
   },
   custom_event: {
     icon: Star,
-    label: "Sự kiện",
-    color: "text-emerald-600",
-    bg: "bg-emerald-50",
-  },
-};
+    color: 'text-emerald-600',
+    bg: 'bg-emerald-50'
+  }
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslations()
+
+  return { title: t('dashboard') }
+}
 
 export default async function DashboardLaunchpad() {
-  const isAdmin = await getIsAdmin();
-  const supabase = await getSupabase();
+  const [{ t }, isAdmin, supabase] = await Promise.all([
+    getServerTranslations(),
+    getIsAdmin(),
+    getSupabase()
+  ])
 
   /* ── Fetch events data ────────────────────────────────────────── */
-  const { data: persons } = await supabase
-    .from("persons")
-    .select(
-      "id, full_name, birth_year, birth_month, birth_day, death_year, death_month, death_day, death_lunar_year, death_lunar_month, death_lunar_day, is_deceased",
-    );
+  const [{ data: persons }, { data: customEvents }] = await Promise.all([
+    fetchAllRowsOrThrow((from, to) =>
+      supabase
+        .from('persons')
+        .select(EVENT_PERSON_COLUMNS)
+        .or(EVENT_PERSON_FILTER)
+        .order('id')
+        .range(from, to)
+    ),
+    fetchAllRowsOrThrow((from, to) =>
+      supabase
+        .from('custom_events')
+        // '*' includes recurrence once the database has the column.
+        .select('*')
+        .order('id')
+        .range(from, to)
+    )
+  ])
 
-  const { data: customEvents } = await supabase
-    .from("custom_events")
-    .select("id, name, content, event_date, location, created_by");
+  const allEvents = computeEvents(persons ?? [], customEvents ?? [], vnToday())
+  const upcomingEvents = filterVisibleEvents(allEvents).filter(
+    (e) => e.daysUntil >= 0 && e.daysUntil <= 30
+  )
 
-  const allEvents = computeEvents(persons ?? [], customEvents ?? []);
-  const upcomingEvents = allEvents.filter(
-    (e) => e.daysUntil >= 0 && e.daysUntil <= 30,
-  );
-
-  const lunar = getTodayLunar();
+  const lunar = getTodayLunar(t)
 
   /* ── Feature lists ────────────────────────────────────────────── */
-  const publicFeatures = [
+  const publicFeatures: Feature[] = [
     {
-      title: "Cây gia phả",
-      description: "Xem và tương tác với sơ đồ dòng họ",
-      icon: <Network className="size-8 text-amber-600" />,
-      href: "/dashboard/members",
-      bgColor: "bg-amber-50",
-      borderColor: "border-amber-200/60",
-      hoverColor: "hover:border-amber-400 hover:shadow-amber-100",
-    },
-    // {
-    //   title: "Sự kiện",
-    //   description: "Quản lý ngày giỗ, họp họ và các dịp quan trọng",
-    //   icon: <CalendarClock className="size-8 text-emerald-600" />,
-    //   href: "/dashboard/events",
-    //   bgColor: "bg-emerald-50",
-    //   borderColor: "border-emerald-200/60",
-    //   hoverColor: "hover:border-emerald-400 hover:shadow-emerald-100",
-    // },
-    {
-      title: "Tra cứu danh xưng",
-      description: "Hệ thống gọi tên họ hàng chuẩn xác",
-      icon: <GitMerge className="size-8 text-blue-600" />,
-      href: "/dashboard/kinship",
-      bgColor: "bg-blue-50",
-      borderColor: "border-blue-200/60",
-      hoverColor: "hover:border-blue-400 hover:shadow-blue-100",
+      title: t('familyTree'),
+      description: t('familyTreeDescription'),
+      icon: Network,
+      href: '/dashboard/members'
     },
     {
-      title: "Thống kê gia phả",
-      description: "Tổng quan dữ liệu và biểu đồ phân tích",
-      icon: <BarChart2 className="size-8 text-purple-600" />,
-      href: "/dashboard/stats",
-      bgColor: "bg-purple-50",
-      borderColor: "border-purple-200/60",
-      hoverColor: "hover:border-purple-400 hover:shadow-purple-100",
+      title: t('kinship'),
+      description: t('kinshipDescription'),
+      icon: GitMerge,
+      href: '/dashboard/kinship'
     },
     {
-      title: "Phòng trưng bày",
-      description: "Lưu giữ và chia sẻ hình ảnh, kỷ niệm dòng họ",
-      icon: <ImageIcon className="size-8 text-pink-600" />,
-      href: "/dashboard/gallery",
-      bgColor: "bg-pink-50",
-      borderColor: "border-pink-200/60",
-      hoverColor: "hover:border-pink-400 hover:shadow-pink-100",
+      title: t('statsPageTitle'),
+      description: t('statisticsDescription'),
+      icon: BarChart2,
+      href: '/dashboard/stats'
     },
     {
-      title: "Giới thiệu & Liên hệ",
-      description: "Thông tin về ứng dụng và đội ngũ phát triển",
-      icon: <Info className="size-8 text-stone-600" />,
-      href: "/about",
-      bgColor: "bg-stone-50",
-      borderColor: "border-stone-200/60",
-      hoverColor: "hover:border-stone-400 hover:shadow-stone-100",
+      title: t('galleryTitle'),
+      description: t('galleryDescriptionShort'),
+      icon: ImageIcon,
+      href: '/dashboard/gallery'
     },
-  ];
+    {
+      title: t('about'),
+      description: t('aboutDescriptionShort'),
+      icon: Info,
+      href: '/about'
+    }
+  ]
 
-  const adminFeatures = [
+  const adminFeatures: Feature[] = [
     {
-      title: "Quản lý Người dùng",
-      description: "Phê duyệt tài khoản và phân quyền",
-      icon: <Users className="size-8 text-rose-600" />,
-      href: "/dashboard/users",
-      bgColor: "bg-rose-50",
-      borderColor: "border-rose-200/60",
-      hoverColor: "hover:border-rose-400 hover:shadow-rose-100",
+      title: t('manageUsers'),
+      description: t('manageUsersDescription'),
+      icon: Users,
+      href: '/dashboard/users'
     },
     {
-      title: "Thứ tự gia phả",
-      description: "Sắp xếp và xem cấu trúc hệ thống",
-      icon: <Network className="size-8 text-indigo-600" />,
-      href: "/dashboard/lineage",
-      bgColor: "bg-indigo-50",
-      borderColor: "border-indigo-200/60",
-      hoverColor: "hover:border-indigo-400 hover:shadow-indigo-100",
+      title: t('lineageOrder'),
+      description: t('lineageDescription'),
+      icon: ListOrdered,
+      href: '/dashboard/lineage'
     },
     {
-      title: "Sao lưu & Phục hồi",
-      description: "Xuất/Nhập dữ liệu toàn hệ thống",
-      icon: <Database className="size-8 text-teal-600" />,
-      href: "/dashboard/data",
-      bgColor: "bg-teal-50",
-      borderColor: "border-teal-200/60",
-      hoverColor: "hover:border-teal-400 hover:shadow-teal-100",
+      title: t('backupRestore'),
+      description: t('backupDescriptionShort'),
+      icon: Database,
+      href: '/dashboard/data'
     },
-  ];
+    {
+      title: t('upgrade'),
+      description: t('upgradeDescriptionShort'),
+      icon: ArrowUpCircle,
+      href: '/dashboard/upgrade'
+    }
+  ]
 
   return (
-    <main className="flex-1 flex flex-col p-4 sm:p-8 max-w-7xl mx-auto w-full">
-      {/* <div className="mb-8 sm:mb-12 text-center sm:text-left">
-        <h1 className="title">Bảng điều khiển</h1>
-      </div> */}
-
+    <main className='mx-auto flex w-full max-w-7xl flex-1 flex-col p-4 sm:p-8'>
       {/* ── Today's Date & Upcoming Events ─────────────────── */}
-      <Link
-        href="/dashboard/events"
-        className="group relative block overflow-hidden rounded-3xl bg-white border border-stone-200/60 shadow-sm hover:shadow-stone-100 hover:border-stone-400 mb-10 transition-all duration-300 hover:-translate-y-1"
-      >
+      <section className='group relative mb-10 block overflow-hidden rounded-3xl border border-stone-200/60 bg-white transition-colors duration-300 focus-within:border-stone-400 hover:border-stone-400'>
         {/* Subtle background flair */}
-        <div className="absolute top-0 right-0 w-64 h-64 bg-amber-50/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none opacity-50"></div>
+        <div className='pointer-events-none absolute top-0 right-0 h-64 w-64 translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-50/50 opacity-50 blur-3xl'></div>
 
-        <div className="relative p-6 sm:p-8 flex flex-col md:flex-row gap-6 sm:gap-8 items-center">
+        <div className='relative flex flex-col items-center gap-6 p-6 sm:gap-8 sm:p-8 md:flex-row'>
           {/* Date section */}
-          <div className="md:w-[35%] w-full flex flex-col items-center md:items-start text-center md:text-left gap-4 md:border-r border-stone-100 md:pr-8">
-            <div className="size-16 rounded-2xl bg-stone-50 flex items-center justify-center shrink-0 border border-stone-100 shadow-sm text-stone-600 transition-transform duration-500 group-hover:scale-105 group-hover:shadow-md group-hover:border-stone-200">
-              <CalendarDays className="size-7" />
+          <div className='flex w-full flex-col items-center gap-4 border-stone-100 text-center md:w-[35%] md:items-start md:border-r md:pr-8 md:text-left'>
+            <div className='flex size-16 shrink-0 items-center justify-center rounded-2xl border border-stone-100 bg-stone-50 text-stone-600 transition-colors duration-300 group-hover:border-stone-200'>
+              <CalendarDays className='size-7' />
             </div>
-            <div className="mt-1">
-              <p className="text-xl sm:text-2xl font-bold text-stone-800 tracking-tight">
+            <div className='mt-1'>
+              <p className='text-sm font-medium text-stone-800 sm:text-sm'>
                 {lunar.solarStr}
               </p>
-              <div className="mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-stone-50 border border-stone-100">
-                <span className="text-xs font-medium text-stone-500 uppercase tracking-wider">
-                  Âm lịch:
+              <div className='mt-3 inline-flex items-center gap-2 rounded-full border border-stone-100 bg-stone-50 px-3.5 py-1.5'>
+                <span className='text-sm font-medium text-stone-500'>
+                  {t('dashboardTodayLunar')}
                 </span>
-                <span className="text-sm font-semibold text-stone-700">
+                <span className='text-sm font-medium text-stone-700'>
                   {lunar.lunarDayStr}
                 </span>
               </div>
-              <p className="text-sm pl-1 flex items-center justify-center md:justify-start gap-1 text-stone-500 mt-2 font-medium">
-                Năm {lunar.lunarYear}
+              <p className='mt-2 flex items-center justify-center gap-1 pl-1 text-sm font-medium text-stone-500 md:justify-start'>
+                {t('lunarYear', { year: lunar.lunarYear })}
               </p>
             </div>
           </div>
 
           {/* Events summary */}
-          <div className="md:w-[65%] w-full flex-1">
+          <div className='w-full flex-1 md:w-[65%]'>
             {upcomingEvents.length > 0 ? (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold text-stone-500 uppercase tracking-widest flex items-center gap-2.5">
-                    <span className="relative flex size-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full size-2 bg-amber-500"></span>
+              <div className='space-y-4'>
+                <Link
+                  href='/dashboard/events'
+                  className='flex items-center justify-between after:absolute after:inset-0 after:rounded-3xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-amber-500'>
+                  <span className='flex items-center gap-2.5 text-sm font-medium text-stone-500'>
+                    <span className='relative flex size-2'>
+                      <span className='absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75'></span>
+                      <span className='relative inline-flex size-2 rounded-full bg-amber-500'></span>
                     </span>
-                    Sự kiện 30 ngày tới ({upcomingEvents.length})
-                  </p>
-                  <ArrowRight className="size-5 text-stone-300 group-hover:text-stone-500 group-hover:translate-x-1 transition-all duration-300" />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {upcomingEvents.slice(0, 4).map((evt, i) => {
-                    const cfg = eventTypeConfig[evt.type];
-                    const Icon = cfg.icon;
+                    {t('upcomingEvents', { count: upcomingEvents.length })}
+                  </span>
+                  <ArrowRight
+                    aria-hidden='true'
+                    className='size-5 text-stone-300 transition duration-300 group-hover:text-stone-500'
+                  />
+                </Link>
+                <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+                  {upcomingEvents.slice(0, 4).map((evt) => {
+                    const cfg = eventTypeConfig[evt.type]
+                    const Icon = cfg.icon
                     return (
-                      <div
-                        key={i}
-                        className="flex items-center gap-3.5 p-3 rounded-2xl bg-stone-50/50 hover:bg-stone-50 border border-transparent hover:border-stone-100 transition-all duration-300 cursor-pointer"
-                      >
+                      <Link
+                        key={`${evt.type}-${evt.personId}-${evt.nextOccurrence.getTime()}`}
+                        href={eventHref(evt)}
+                        className='relative z-10 flex items-center gap-3.5 rounded-2xl border border-transparent bg-stone-50/50 p-3 transition-colors duration-300 hover:border-stone-100 hover:bg-stone-50 focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:outline-none'>
                         <div
-                          className={`size-10 rounded-xl ${cfg.bg} flex items-center justify-center shrink-0 shadow-sm border border-white`}
-                        >
+                          className={`size-10 rounded-xl ${cfg.bg} flex shrink-0 items-center justify-center border border-white`}>
                           <Icon className={`size-4 ${cfg.color}`} />
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <span className="text-sm font-semibold text-stone-700 truncate block">
-                            {evt.personName}
+                        <div className='min-w-0 flex-1'>
+                          <span className='block truncate text-sm font-medium text-stone-700'>
+                            {eventTitle(evt, t)}
                           </span>
-                          <span className="text-xs text-stone-500 font-medium pt-0.5 block">
+                          <span className='block pt-0.5 text-sm font-medium text-stone-500'>
                             {evt.daysUntil === 0
-                              ? "Hôm nay"
+                              ? t('today')
                               : evt.daysUntil === 1
-                                ? "Ngày mai"
-                                : `${evt.daysUntil} ngày nữa`}{" "}
-                            · {evt.eventDateLabel}
+                                ? t('tomorrow')
+                                : t('daysFromNow', {
+                                    count: evt.daysUntil
+                                  })}{' '}
+                            · {formatLunarDateLabel(evt, t)}
                           </span>
                         </div>
-                      </div>
-                    );
+                      </Link>
+                    )
                   })}
                 </div>
                 {upcomingEvents.length > 4 && (
-                  <p className="text-xs text-stone-400 mt-2 text-center sm:text-left font-medium">
-                    + {upcomingEvents.length - 4} sự kiện khác đang chờ...
+                  <p className='mt-2 text-center text-sm font-medium text-stone-500 sm:text-left'>
+                    {t('moreEvents', {
+                      count: upcomingEvents.length - 4
+                    })}
                   </p>
                 )}
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center h-full gap-3 opacity-80 py-6">
-                <div className="p-4 bg-stone-50 rounded-2xl border border-stone-100 text-stone-400 transition-transform duration-500 group-hover:scale-105 group-hover:text-stone-500">
-                  <CalendarDays className="size-6" />
+              <div className='flex h-full flex-col items-center justify-center gap-3 py-6 opacity-80'>
+                <div className='rounded-2xl border border-stone-100 bg-stone-50 p-4 text-stone-400 transition-colors duration-300 group-hover:text-stone-500'>
+                  <CalendarDays className='size-6' />
                 </div>
-                <p className="text-stone-500 text-center font-medium px-4">
-                  Không có sự kiện nào trong 30 ngày tới.
-                </p>
-                <div className="flex items-center gap-2 text-sm text-stone-400 mt-1 font-medium group-hover:text-stone-600 transition-colors">
-                  <span>Xem sự kiện trong năm</span>
-                  <ArrowRight className="size-4 group-hover:translate-x-1 transition-transform" />
+                <Link
+                  href='/dashboard/events'
+                  className='px-4 text-center font-medium text-stone-500 after:absolute after:inset-0 after:rounded-3xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-amber-500'>
+                  {t('noUpcomingEvents')}
+                </Link>
+                <div className='mt-1 flex items-center gap-2 text-sm font-medium text-stone-500 transition-colors group-hover:text-stone-600'>
+                  <span>{t('viewYearEvents')}</span>
+                  <ArrowRight className='size-4' />
                 </div>
               </div>
             )}
           </div>
         </div>
-      </Link>
+      </section>
 
       {/* ── Feature Grid ──────────────────────────────────── */}
-      <div className="space-y-12">
+      <div className='space-y-10'>
         <section>
-          {/* <h3 className="text-xl font-serif font-bold text-stone-700 mb-6 flex items-center gap-2">
-            <span className="w-8 h-px bg-stone-300 rounded-full"></span>
-            Chức năng chung
-          </h3> */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+          <div className={FEATURE_GRID}>
             {publicFeatures.map((feat) => (
-              <Link
-                key={feat.href}
-                href={feat.href}
-                className={`group flex flex-col p-6 rounded-2xl bg-white border ${feat.borderColor} ${feat.hoverColor} transition-all duration-300 hover:-translate-y-1 shadow-sm`}
-              >
-                <div
-                  className={`size-14 rounded-xl flex items-center justify-center mb-5 ${feat.bgColor} transition-colors duration-300 group-hover:bg-white border border-transparent group-hover:${feat.borderColor}`}
-                >
-                  {feat.icon}
-                </div>
-                <h4 className="text-lg font-bold text-stone-800 mb-2 group-hover:text-amber-700 transition-colors">
-                  {feat.title}
-                </h4>
-                <p className="text-sm text-stone-500 line-clamp-2">
-                  {feat.description}
-                </p>
-              </Link>
+              <FeatureCard key={feat.href} feature={feat} />
             ))}
           </div>
         </section>
 
         {isAdmin && (
           <section>
-            <h3 className="text-xl font-serif font-bold text-rose-800 mb-6 flex items-center gap-2">
-              <span className="w-8 h-px bg-rose-200 rounded-full"></span>
-              Quản trị viên
+            <h3 className='mb-4 font-serif text-xl font-semibold text-stone-800'>
+              {t('adminSection')}
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+            <div className={FEATURE_GRID}>
               {adminFeatures.map((feat) => (
-                <Link
-                  key={feat.href}
-                  href={feat.href}
-                  className={`group flex flex-col p-6 rounded-2xl bg-white border ${feat.borderColor} ${feat.hoverColor} transition-all duration-300 hover:-translate-y-1 shadow-sm`}
-                >
-                  <div
-                    className={`size-14 rounded-xl flex items-center justify-center mb-5 ${feat.bgColor} transition-colors duration-300 group-hover:bg-white border border-transparent group-hover:${feat.borderColor}`}
-                  >
-                    {feat.icon}
-                  </div>
-                  <h4 className="text-lg font-bold text-stone-800 mb-2 group-hover:text-rose-700 transition-colors">
-                    {feat.title}
-                  </h4>
-                  <p className="text-sm text-stone-500 line-clamp-2">
-                    {feat.description}
-                  </p>
-                </Link>
+                <FeatureCard key={feat.href} feature={feat} />
               ))}
             </div>
           </section>
         )}
       </div>
     </main>
-  );
+  )
+}
+
+interface Feature {
+  title: string
+  description: string
+  icon: LucideIcon
+  href: string
+}
+
+const FEATURE_GRID = 'grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'
+
+// One accent (amber) for every feature: the title and the icon tell them
+// apart, not a colour each.
+function FeatureCard({ feature }: { feature: Feature }) {
+  const Icon = feature.icon
+  return (
+    <Link
+      href={feature.href}
+      className='group flex items-center gap-4 rounded-2xl border border-border bg-white p-4 transition-colors duration-200 hover:border-amber-300'>
+      <span className='flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700'>
+        <Icon className='size-5' aria-hidden='true' />
+      </span>
+      <span className='min-w-0'>
+        <span className='block font-semibold text-stone-800 transition-colors group-hover:text-amber-700'>
+          {feature.title}
+        </span>
+        <span className='mt-0.5 line-clamp-2 block text-sm text-stone-500'>
+          {feature.description}
+        </span>
+      </span>
+    </Link>
+  )
 }

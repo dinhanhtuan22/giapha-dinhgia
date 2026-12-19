@@ -1,196 +1,299 @@
-"use client";
+'use client'
 
-import { GalleryItem } from "@/types";
-import { useState } from "react";
-import { X, CalendarDays, Maximize2 } from "lucide-react";
-import dayjs from "dayjs";
+import dayjs from 'dayjs'
+import { CalendarDays, Maximize2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
 
-import { createClient } from "@/utils/supabase/client";
+import {
+  revealOnInteract,
+  slideInOnInteract
+} from '@/components/galleryCardReveal'
+import GalleryImage from '@/components/GalleryImage'
+import GalleryLightbox from '@/components/GalleryLightbox'
+import { useI18n } from '@/lib/i18n/useI18n'
+import { GalleryItem, Person } from '@/types'
+import { deleteGalleryItem, GalleryItemNotDeletedError } from '@/utils/gallery'
+import { idAfterDelete, stepIndex } from '@/utils/galleryNav'
+import { createClient } from '@/utils/supabase/client'
 
 interface GalleryGridProps {
-  items: GalleryItem[];
-  isAdmin?: boolean;
-  onEdit?: (item: GalleryItem) => void;
-  onDeleteSuccess?: (id: string) => void;
+  items: GalleryItem[]
+  isAdmin?: boolean
+  viewMode?: 'grid' | 'timeline'
+  /** Members, to name the tags of the open photo. */
+  persons?: Pick<Person, 'id' | 'full_name'>[]
+  /** Photo to open in the lightbox at first (from the member page). */
+  initialPhotoId?: string | null
+  onEdit?: (item: GalleryItem) => void
+  onDeleteSuccess?: (id: string) => void
 }
 
 export default function GalleryGrid({
   items,
   isAdmin,
+  viewMode = 'timeline',
+  persons = [],
+  initialPhotoId = null,
   onEdit,
-  onDeleteSuccess,
+  onDeleteSuccess
 }: GalleryGridProps) {
-  const [selectedItem, setSelectedItem] = useState<GalleryItem | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const { t } = useI18n()
+  const [selectedId, setSelectedId] = useState<string | null>(initialPhotoId)
+  const setSelectedItem = (item: GalleryItem | null) =>
+    setSelectedId(item ? item.id : null)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  // Group items by year/month for timeline mode
+  const timelineGroups = useMemo(() => {
+    if (viewMode !== 'timeline') return []
+
+    const datedItems: { item: GalleryItem; year: number; month: number }[] = []
+    const undatedItems: GalleryItem[] = []
+
+    items.forEach((item) => {
+      if (item.event_date) {
+        const d = dayjs(item.event_date)
+        datedItems.push({
+          item,
+          year: d.year(),
+          month: d.month() + 1
+        })
+      } else {
+        undatedItems.push(item)
+      }
+    })
+
+    // Sort dated items descending
+    datedItems.sort((a, b) => {
+      const timeA = dayjs(a.item.event_date).valueOf()
+      const timeB = dayjs(b.item.event_date).valueOf()
+      return timeB - timeA
+    })
+
+    // Group by Year
+    const groupsMap = new Map<number, GalleryItem[]>()
+    datedItems.forEach(({ item, year }) => {
+      if (!groupsMap.has(year)) {
+        groupsMap.set(year, [])
+      }
+      groupsMap.get(year)!.push(item)
+    })
+
+    const groups = Array.from(groupsMap.entries()).map(
+      ([year, groupItems]) => ({
+        year: String(year),
+        items: groupItems
+      })
+    )
+
+    if (undatedItems.length > 0) {
+      groups.push({
+        year: t('otherMemories'),
+        items: undatedItems
+      })
+    }
+
+    return groups
+  }, [items, viewMode, t])
+
+  // Lightbox order follows what is on screen
+  const orderedItems = useMemo(
+    () =>
+      viewMode === 'timeline'
+        ? timelineGroups.flatMap((group) => group.items)
+        : items,
+    [items, viewMode, timelineGroups]
+  )
+  const selectedIndex = orderedItems.findIndex((i) => i.id === selectedId)
+  const selectedItem = selectedIndex >= 0 ? orderedItems[selectedIndex] : null
+  const selectedPeople = useMemo(() => {
+    const names = new Map(persons.map((p) => [p.id, p.full_name]))
+    return (selectedItem?.person_ids ?? []).flatMap((id) => {
+      const name = names.get(id)
+      return name ? [{ id, name }] : []
+    })
+  }, [persons, selectedItem])
+  const step = (dir: -1 | 1) => {
+    const next = stepIndex(selectedIndex, orderedItems.length, dir)
+    if (next !== null) setSelectedId(orderedItems[next].id)
+  }
 
   const handleDelete = async (item: GalleryItem) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa hình ảnh này?")) return;
-    setIsDeleting(true);
+    if (!confirm(t('deleteImageConfirm'))) return
+    setIsDeleting(true)
     try {
-      const supabase = createClient();
+      await deleteGalleryItem(createClient(), item)
 
-      // Delete from storage if possible
-      const fileName = item.image_url.split("/").pop();
-      if (fileName) {
-        await supabase.storage.from("gallery").remove([fileName]);
-      }
-
-      // Delete from db
-      const { error } = await supabase
-        .from("gallery_items")
-        .delete()
-        .eq("id", item.id);
-      if (error) throw error;
-
-      setSelectedItem(null);
-      if (onDeleteSuccess) onDeleteSuccess(item.id);
+      setSelectedId(
+        idAfterDelete(
+          orderedItems.map((i) => i.id),
+          orderedItems.findIndex((i) => i.id === item.id)
+        )
+      )
+      if (onDeleteSuccess) onDeleteSuccess(item.id)
     } catch (err) {
-      console.error("Error deleting gallery item", err);
-      alert("Đã xảy ra lỗi khi xóa hình ảnh.");
+      console.error('Error deleting gallery item', err)
+      alert(
+        err instanceof GalleryItemNotDeletedError
+          ? t('deleteImageNotAllowed')
+          : t('deleteImageError')
+      )
     } finally {
-      setIsDeleting(false);
+      setIsDeleting(false)
     }
-  };
+  }
 
   if (!items || items.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 px-4 text-center bg-white rounded-3xl border border-stone-100 shadow-sm">
-        <div className="size-20 bg-stone-50 rounded-full flex items-center justify-center mb-4 border border-stone-100">
-          <Maximize2 className="size-8 text-stone-300" />
+      <div className='flex flex-col items-center justify-center rounded-3xl border border-stone-100 bg-white px-4 py-20 text-center'>
+        <div className='mb-4 flex size-20 items-center justify-center rounded-full border border-stone-100 bg-stone-50'>
+          <Maximize2 className='size-8 text-stone-300' />
         </div>
-        <h3 className="text-xl font-bold text-stone-700 mb-2">
-          Chưa có hình ảnh nào
+        <h3 className='mb-2 text-xl font-semibold text-stone-700'>
+          {t('noImages')}
         </h3>
-        <p className="text-stone-500 max-w-sm">
-          Hãy là người đầu tiên thêm hình ảnh để lưu giữ những kỷ niệm đẹp của
-          dòng họ.
-        </p>
+        <p className='max-w-sm text-stone-500'>{t('noImagesHint')}</p>
       </div>
-    );
+    )
   }
 
   return (
     <>
-      <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-4 space-y-4">
-        {items.map((item) => (
-          <div
-            key={item.id}
-            className="break-inside-avoid relative group rounded-2xl overflow-hidden bg-stone-100 cursor-pointer shadow-sm hover:shadow-xl transition-all duration-500"
-            onClick={() => setSelectedItem(item)}
-          >
-            {/* Image */}
-            <img
-              src={item.image_url}
-              alt={item.title}
-              className="w-full object-cover transition-transform duration-700 group-hover:scale-105"
-              loading="lazy"
-            />
+      {viewMode === 'grid' ? (
+        <div className='columns-1 gap-4 space-y-4 sm:columns-2 lg:columns-3 xl:columns-4'>
+          {items.map((item) => (
+            <div
+              key={item.id}
+              className='group relative cursor-pointer break-inside-avoid overflow-hidden rounded-2xl bg-stone-100 shadow-sm transition duration-500 hover:shadow-xl'>
+              {/* Image */}
+              <GalleryImage
+                item={item}
+                width={800}
+                height={600}
+                className='w-full object-cover'
+                loading='lazy'
+              />
 
-            {/* Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-stone-900/80 via-stone-900/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-5">
-              <div className="transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300">
-                <h3 className="text-white font-bold text-lg leading-tight mb-1 line-clamp-2">
-                  {item.title}
-                </h3>
-                {item.event_date && (
-                  <p className="text-stone-300 text-sm flex items-center gap-1.5 font-medium">
-                    <CalendarDays className="size-3.5" />
-                    {dayjs(item.event_date).format("DD/MM/YYYY")}
-                  </p>
-                )}
+              {/* Overlay */}
+              <div
+                className={`absolute inset-0 flex flex-col justify-end bg-linear-to-t from-stone-900/80 via-stone-900/20 to-transparent p-5 opacity-0 transition-opacity duration-300 ${revealOnInteract}`}>
+                <div
+                  className={`translate-y-4 transform transition-transform duration-300 ${slideInOnInteract}`}>
+                  <h3 className='mb-1 line-clamp-2 text-lg leading-tight font-semibold text-white'>
+                    {item.title}
+                  </h3>
+                  {item.event_date && (
+                    <p className='flex items-center gap-1.5 text-sm font-medium text-stone-300'>
+                      <CalendarDays className='size-3.5' />
+                      {dayjs(item.event_date).format('DD/MM/YYYY')}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Top Right Icon */}
+              <div
+                className={`absolute top-4 right-4 opacity-0 transition-opacity delay-100 duration-300 ${revealOnInteract}`}>
+                <div className='rounded-full bg-white/20 p-2 text-white backdrop-blur-md'>
+                  <Maximize2 className='size-4' />
+                </div>
+              </div>
+
+              <button
+                type='button'
+                aria-label={item.title}
+                onClick={() => setSelectedItem(item)}
+                className='absolute inset-0 z-10 cursor-pointer rounded-2xl ring-amber-500 focus-visible:ring-2'
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        /* Timeline View */
+        <div className='relative space-y-10 pl-8 before:absolute before:top-3 before:bottom-3 before:left-[11px] before:w-0.5 before:bg-stone-200 sm:pl-12 sm:before:left-[19px]'>
+          {timelineGroups.map((group) => (
+            <div key={group.year} className='relative'>
+              {/* Timeline Header Badge */}
+              <div className='relative mb-4 flex items-center'>
+                {/* Centred on the line: line centre 12px (sm 20px) from the
+                    list edge; the item starts at 32px (sm 48px). */}
+                <span
+                  aria-hidden='true'
+                  className='absolute -left-[25px] size-2.5 rounded-full bg-amber-600 ring-4 ring-stone-50 sm:-left-[33px]'
+                />
+                <h2 className='font-serif text-xl font-semibold text-stone-900'>
+                  {group.year}
+                </h2>
+              </div>
+
+              {/* Items under this year */}
+              <div className='grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3'>
+                {group.items.map((item) => (
+                  <div
+                    key={item.id}
+                    className='group relative flex cursor-pointer flex-col justify-between rounded-2xl border border-stone-200/80 bg-white p-3 transition-colors duration-200 hover:border-amber-300'>
+                    <div>
+                      <div className='relative mb-3 aspect-16/10 overflow-hidden rounded-lg bg-stone-100'>
+                        <GalleryImage
+                          item={item}
+                          width={600}
+                          height={400}
+                          className='h-full w-full object-cover'
+                          loading='lazy'
+                        />
+                        <div
+                          className={`absolute top-2 right-2 rounded-full bg-black/40 p-1.5 text-white opacity-0 backdrop-blur-md transition-opacity ${revealOnInteract}`}>
+                          <Maximize2 className='size-3.5' />
+                        </div>
+                      </div>
+
+                      {item.event_date && (
+                        <span className='mb-2 inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2.5 py-1 text-sm font-medium text-amber-800'>
+                          <CalendarDays className='size-3' />
+                          {dayjs(item.event_date).format('DD/MM/YYYY')}
+                        </span>
+                      )}
+
+                      <h3 className='line-clamp-2 text-base leading-snug font-semibold text-stone-900 transition-colors group-hover:text-amber-700'>
+                        {item.title}
+                      </h3>
+
+                      {item.description && (
+                        <p className='mt-1.5 line-clamp-2 text-sm leading-relaxed text-stone-500'>
+                          {item.description}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type='button'
+                      aria-label={item.title}
+                      onClick={() => setSelectedItem(item)}
+                      className='absolute inset-0 cursor-pointer rounded-2xl ring-amber-500 focus-visible:ring-2'
+                    />
+                  </div>
+                ))}
               </div>
             </div>
-
-            {/* Top Right Icon */}
-            <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 delay-100">
-              <div className="p-2 bg-white/20 backdrop-blur-md rounded-full text-white">
-                <Maximize2 className="size-4" />
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* Lightbox Modal */}
       {selectedItem && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm animate-in fade-in duration-200">
-          <button
-            onClick={() => setSelectedItem(null)}
-            className="absolute top-4 right-4 sm:top-8 sm:right-8 p-3 text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors z-10"
-          >
-            <X className="size-6" />
-          </button>
-
-          <div className="flex flex-col lg:flex-row w-full max-w-6xl max-h-[90vh] bg-stone-950 rounded-2xl overflow-hidden shadow-2xl">
-            {/* Image Section */}
-            <div className="flex-1 relative flex items-center justify-center bg-black/50 p-4 min-h-[50vh] lg:min-h-0">
-              <img
-                src={selectedItem.image_url}
-                alt={selectedItem.title}
-                className="max-w-full max-h-[80vh] object-contain rounded-lg"
-              />
-            </div>
-
-            {/* Content Section */}
-            <div className="w-full lg:w-96 bg-white flex flex-col max-h-[40vh] lg:max-h-none overflow-y-auto">
-              <div className="p-6 sm:p-8 flex-1">
-                <h2 className="text-2xl font-bold text-stone-800 mb-4 leading-tight">
-                  {selectedItem.title}
-                </h2>
-
-                {selectedItem.event_date && (
-                  <div className="flex items-center gap-2 text-stone-500 font-medium mb-6 pb-6 border-b border-stone-100">
-                    <CalendarDays className="size-4" />
-                    <span>
-                      {dayjs(selectedItem.event_date).format("DD/MM/YYYY")}
-                    </span>
-                  </div>
-                )}
-
-                {selectedItem.description ? (
-                  <div className="prose prose-stone text-stone-600">
-                    <p className="whitespace-pre-wrap leading-relaxed">
-                      {selectedItem.description}
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-stone-400 italic">
-                    Không có nội dung mô tả.
-                  </p>
-                )}
-              </div>
-
-              <div className="p-6 bg-stone-50 border-t border-stone-100 text-xs text-stone-400 font-medium flex justify-between items-center">
-                <span>
-                  Đã thêm vào{" "}
-                  {dayjs(selectedItem.created_at).format("DD/MM/YYYY")}
-                </span>
-
-                {isAdmin && (
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => {
-                        setSelectedItem(null);
-                        if (onEdit) onEdit(selectedItem);
-                      }}
-                      className="px-4 py-2 bg-stone-100/80 text-stone-700 rounded-lg hover:bg-stone-200 hover:text-stone-900 font-medium text-sm transition-all shadow-sm"
-                    >
-                      Sửa
-                    </button>
-                    <button
-                      onClick={() => handleDelete(selectedItem)}
-                      disabled={isDeleting}
-                      className="px-4 py-2 bg-red-100 text-red-800 rounded-md hover:bg-red-200 font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      {isDeleting ? "Đang xóa..." : "Xóa"}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <GalleryLightbox
+          item={selectedItem}
+          isAdmin={isAdmin}
+          isDeleting={isDeleting}
+          people={selectedPeople}
+          onClose={() => setSelectedItem(null)}
+          onEdit={onEdit}
+          onDelete={handleDelete}
+          position={selectedIndex + 1}
+          total={orderedItems.length}
+          onPrev={() => step(-1)}
+          onNext={() => step(1)}
+        />
       )}
     </>
-  );
+  )
 }

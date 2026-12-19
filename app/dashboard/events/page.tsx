@@ -1,49 +1,72 @@
-import { MemberListProvider } from "@/context/MemberListContext";
-import EventsList from "@/components/EventsList";
-import MemberDetailModal from "@/components/modal/MemberDetailModal";
-import { getSupabase } from "@/utils/supabase/queries";
+import { Suspense } from 'react'
 
-export const metadata = {
-  title: "Sự kiện gia phả",
-};
+import EventsList from '@/components/EventsList'
+import MemberDetailModal from '@/components/modal/MemberDetailModal'
+import { MemberListProvider } from '@/context/MemberListContext'
+import { getServerTranslations } from '@/lib/i18n/server'
+import { EVENT_PERSON_COLUMNS, EVENT_PERSON_FILTER } from '@/utils/eventPersons'
+import { fetchAllRowsOrThrow } from '@/utils/supabase/fetchAll'
+import { getIsAdmin, getSupabase, getUser } from '@/utils/supabase/queries'
+
+export async function generateMetadata() {
+  const { t } = await getServerTranslations()
+  return { title: t('eventsTitle') }
+}
 
 export default async function EventsPage() {
-  const supabase = await getSupabase();
+  const [{ t }, supabase, user, isAdmin] = await Promise.all([
+    getServerTranslations(),
+    getSupabase(),
+    getUser(),
+    getIsAdmin()
+  ])
 
   const [personsRes, customEventsRes] = await Promise.all([
-    supabase
-      .from("persons")
-      .select(
-        "id, full_name, birth_year, birth_month, birth_day, death_year, death_month, death_day, death_lunar_year, death_lunar_month, death_lunar_day, is_deceased, avatar_url",
-      ),
-    supabase
-      .from("custom_events")
-      .select("id, name, content, event_date, location, created_by"),
-  ]);
+    fetchAllRowsOrThrow((from, to) =>
+      supabase
+        .from('persons')
+        .select(EVENT_PERSON_COLUMNS)
+        .or(EVENT_PERSON_FILTER)
+        .order('id')
+        .range(from, to)
+    ),
+    fetchAllRowsOrThrow((from, to) =>
+      supabase
+        .from('custom_events')
+        // '*' includes recurrence once the database has the column.
+        .select('*')
+        .order('id')
+        .range(from, to)
+    )
+  ])
 
-  const persons = personsRes.data || [];
-  const customEvents = customEventsRes.data || [];
+  const persons = personsRes.data || []
+  const customEvents = customEventsRes.data || []
 
   return (
-    <MemberListProvider>
-      <div className="flex-1 w-full relative flex flex-col pb-12">
-        <div className="w-full relative z-20 py-6 px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto">
-          <h1 className="title">Sự kiện gia phả</h1>
-          <p className="text-stone-500 mt-1 text-sm">
-            Sinh nhật, ngày giỗ (âm lịch) và các sự kiện tuỳ chỉnh
-          </p>
+    <Suspense fallback={null}>
+      <MemberListProvider>
+        <div className='relative flex w-full flex-1 flex-col pb-12'>
+          <div className='relative z-20 mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:px-8'>
+            <h1 className='title'>{t('eventsTitle')}</h1>
+            <p className='mt-1 text-sm text-stone-500'>
+              {t('eventsDescription')}
+            </p>
+          </div>
+
+          <main className='mx-auto w-full max-w-3xl flex-1 px-4 sm:px-6 lg:px-8'>
+            <EventsList
+              persons={persons ?? []}
+              customEvents={customEvents ?? []}
+              currentUserId={user?.id ?? null}
+              isAdmin={Boolean(isAdmin)}
+            />
+          </main>
         </div>
 
-        <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex-1">
-          <EventsList
-            persons={persons ?? []}
-            customEvents={customEvents ?? []}
-          />
-        </main>
-      </div>
-
-      {/* Modal for member details when clicking an event card */}
-      <MemberDetailModal />
-    </MemberListProvider>
-  );
+        {/* Modal for member details when clicking an event card */}
+        <MemberDetailModal />
+      </MemberListProvider>
+    </Suspense>
+  )
 }
