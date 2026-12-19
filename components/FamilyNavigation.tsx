@@ -15,10 +15,19 @@ export default function FamilyNavigation() {
   const members = '/dashboard/members'
   const view = parseViewMode(params.get('view'))
   const onMap = path === members && view !== 'list'
+  const linkTo = (mode: 'tree' | 'list') => {
+    const target = new URLSearchParams({ view: mode })
+    if (path === members) {
+      const root = params.get('rootId')
+      if (root) target.set('rootId', root)
+      if (params.get('avatar') === 'hide') target.set('avatar', 'hide')
+    }
+    return members + '?' + target
+  }
   const items = [
     { icon: House, label: vi ? 'Nhà' : 'Home', href: '/dashboard' },
-    { icon: Network, label: vi ? 'Cây' : 'Tree', href: members + '?view=tree', current: onMap },
-    { icon: Users, label: vi ? 'Danh sách' : 'List', href: members + '?view=list', current: path.startsWith(members) && !onMap },
+    { icon: Network, label: vi ? 'Cây' : 'Tree', href: linkTo('tree'), current: onMap },
+    { icon: Users, label: vi ? 'Danh sách' : 'List', href: linkTo('list'), current: path.startsWith(members) && !onMap },
     { icon: CalendarDays, label: vi ? 'Lịch' : 'Events', href: '/dashboard/events' },
     { icon: GitMerge, label: vi ? 'Vai vế' : 'Kinship', href: '/dashboard/kinship' },
     { icon: Images, label: t('galleryTitle'), href: '/dashboard/gallery', desktop: true },

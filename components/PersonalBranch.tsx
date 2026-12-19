@@ -2,7 +2,7 @@
 
 import { GitMerge, MapPin, Star } from 'lucide-react'
 import Link from 'next/link'
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 
 import { useUser } from '@/components/UserProvider'
 import { useI18n } from '@/lib/i18n/useI18n'
@@ -21,6 +21,7 @@ function subscribe(refresh: () => void) {
 
 function useBookmarks() {
   const { user } = useUser()
+  const [failed, setFailed] = useState(false)
   const key = 'dinhgia-bookmarks-' + user?.id
   const raw = useSyncExternalStore(subscribe, () => {
     try { return localStorage.getItem(key) || '' } catch { return null }
@@ -31,14 +32,15 @@ function useBookmarks() {
     if (!user) return
     try {
       localStorage.setItem(key, [me, ...ids].join('|'))
+      setFailed(false)
       window.dispatchEvent(new Event(change))
-    } catch { return }
+    } catch { setFailed(true) }
   }
-  return { self, pins, save, available: !!user && raw !== null }
+  return { self, pins, save, failed, available: !!user && raw !== null }
 }
 
 export function PersonalActions({ person }: { person: Person }) {
-  const { self, pins, save, available } = useBookmarks()
+  const { self, pins, save, failed, available } = useBookmarks()
   const { locale } = useI18n()
   const vi = locale === 'vi'
   const mine = self === person.id
@@ -66,6 +68,7 @@ export function PersonalActions({ person }: { person: Person }) {
           {self ? (vi ? 'Quan hệ với tôi' : 'Relation to me') : (vi ? 'Tra vai vế' : 'Check kinship')}
         </Link>
       )}
+      {failed && <p role='alert' className='text-sm text-error'>{vi ? 'Không lưu được trên trình duyệt này.' : 'Could not save in this browser.'}</p>}
       {available && <p className='w-full text-sm text-secondary'>{vi ? 'Dấu ghim và lựa chọn “Đây là tôi” chỉ lưu trên trình duyệt này.' : 'Your pins and identity selection stay in this browser.'}</p>}
     </div>
   )

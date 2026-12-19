@@ -36,27 +36,30 @@ export default function GlobalMemberSearch() {
   }
   const dialogRef = useModalA11y(close)
 
+  const openSearch = () => {
+    setLoadError(null)
+    setMembers(memberSearchCache.get())
+    setOpen(true)
+  }
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        setOpen((value) => !value)
+        if (open) close()
+        else openSearch()
       }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [open])
 
   useEffect(() => {
     if (!open) return
     // Stale-while-revalidate: the list already on screen stays while it is
     // reloaded in the background when older than the TTL (or cleared by an edit).
     const cached = memberSearchCache.get()
-    if (cached && memberSearchCache.isFresh()) {
-      setMembers(cached)
-      setLoadError(null)
-      return
-    }
+    if (cached && memberSearchCache.isFresh()) return
     let cancelled = false
     const supabase = createClient()
     fetchAllRows<SearchableMember>((from, to) =>
@@ -124,7 +127,7 @@ export default function GlobalMemberSearch() {
     <>
       <button
         type='button'
-        onClick={() => setOpen(true)}
+        onClick={openSearch}
         aria-label={t('globalSearchOpen')}
         aria-haspopup='dialog'
         aria-keyshortcuts='Control+K Meta+K'

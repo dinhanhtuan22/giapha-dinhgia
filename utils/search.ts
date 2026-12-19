@@ -40,12 +40,13 @@ export function searchPersons<
     .filter((w) => !/^\d+$/.test(w))
     .join(' ')
 
+  const matches = createPersonMatcher(q)
+  const words = phrase.split(' ')
   const ranked: { person: T; rank: number }[] = []
   for (const person of persons) {
     const index = buildPersonSearchIndex(person)
-    if (!matchesPersonSearch(index, q)) continue
-    const name = normalizeSearchText(person.full_name)
-    const words = phrase.split(' ')
+    if (!matches(index)) continue
+    const name = index.names[0] ?? ''
     let rank = 4
     if (name.startsWith(phrase)) rank = 0
     else if (name.includes(` ${phrase}`)) rank = 1
@@ -93,11 +94,17 @@ export function matchesPersonSearch(
   index: PersonSearchIndex,
   query: string
 ): boolean {
+  return createPersonMatcher(query)(index)
+}
+
+// Normalize and split once per query, not for each person in a large family.
+export function createPersonMatcher(query: string) {
   const words = normalizeSearchText(query).split(' ').filter(Boolean)
-  if (words.length === 0) return true
   const yearWords = words.filter((w) => /^\d+$/.test(w))
   const nameWords = words.filter((w) => !/^\d+$/.test(w))
-  if (!yearWords.every((w) => index.years.includes(w))) return false
-  if (nameWords.length === 0) return true
-  return index.names.some((name) => nameWords.every((w) => name.includes(w)))
+  return (index: PersonSearchIndex) => {
+    if (!yearWords.every((w) => index.years.includes(w))) return false
+    if (nameWords.length === 0) return true
+    return index.names.some((name) => nameWords.every((w) => name.includes(w)))
+  }
 }

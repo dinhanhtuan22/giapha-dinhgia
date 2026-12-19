@@ -14,7 +14,6 @@ import { canEditCustomEvent } from '@/utils/customEventMutations'
 import { vnToday } from '@/utils/dateHelpers'
 import {
   computeEvents,
-  daysBetween,
   CustomEventRecord,
   FamilyEvent,
   filterVisibleEvents,
@@ -28,6 +27,7 @@ import {
   readIcsRemind,
   writeIcsRemind
 } from '@/utils/icsExport'
+import { familyMonth } from '@/utils/familyMonth'
 import { solarToLunar } from '@/utils/lunarCalendar'
 
 const noopSubscribe = () => () => {}
@@ -173,16 +173,12 @@ export default function EventsList({
     [allEvents, showDeceasedBirthdays]
   )
 
-  const monthEvents = useMemo(() => {
-    if (!calendar) return []
-    const now = vnToday()
-    return filterVisibleEvents(computeEvents(persons, customEvents, month), { showDeceasedBirthdays })
-      .filter(event => event.nextOccurrence.getFullYear() === month.getFullYear()
-        && event.nextOccurrence.getMonth() === month.getMonth()
-        && (filter === 'all' || event.type === filter)
-        && !(event.type === 'birthday' && event.originYear && event.originYear > month.getFullYear()))
-      .map(event => ({ ...event, daysUntil: daysBetween(now, event.nextOccurrence) }))
-  }, [calendar, persons, customEvents, month, showDeceasedBirthdays, filter])
+  const monthEvents = useMemo(
+    () => calendar
+      ? familyMonth(persons, customEvents, month, vnToday(), filter, showDeceasedBirthdays)
+      : [],
+    [calendar, persons, customEvents, month, showDeceasedBirthdays, filter]
+  )
 
   const filtered = useMemo(() => {
     if (calendar) return day ? monthEvents.filter(event => event.nextOccurrence.getDate() === day) : monthEvents

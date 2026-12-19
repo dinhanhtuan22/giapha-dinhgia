@@ -50,11 +50,14 @@ export default function TreeOverview({ viewport, tree, scale }: Props) {
       move()
     }
     const observer = new ResizeObserver(draw)
+    const changes = new MutationObserver(draw)
+    changes.observe(content, { childList: true, subtree: true })
     observer.observe(el)
     observer.observe(content)
     el.addEventListener('scroll', move, { passive: true })
     draw()
     return () => {
+      changes.disconnect()
       observer.disconnect()
       el.removeEventListener('scroll', move)
     }

@@ -167,7 +167,10 @@ export default function FamilyTree({
 
   // Center once the new layout has been committed
   useEffect(() => {
-    const raf = requestAnimationFrame(centerTree)
+    const raf = requestAnimationFrame(() => {
+      centerTree()
+      if (containerRef.current) containerRef.current.scrollTop = 0
+    })
     return () => cancelAnimationFrame(raf)
   }, [autoCollapsed, centerTree])
 

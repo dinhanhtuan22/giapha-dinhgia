@@ -228,7 +228,9 @@ html[data-reading='130%'] { --text-sm: 1.1375rem; }
   .family-shell:has(.family-map) { height: 100dvh; min-height: 0; }
   .family-shell:has(.family-map) > header { flex-shrink: 0; }
   .family-map { min-height: 0; }
-  .family-map .map-stage { min-height: 12rem; }
+  .family-map .map-stage { min-height: min(12rem, 42dvh); }
+  .family-map .map-menu label { min-height: 2.75rem; }
+  .family-map .map-menu { gap: 4px; }
   .family-map.is-focused {
     position: fixed;
     inset: 0;

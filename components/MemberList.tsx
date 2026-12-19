@@ -20,7 +20,7 @@ import { listGenerations, matchesPersonFilter } from '@/utils/memberFilters'
 import { sortPersonsByGeneration, sortPersonsFlat } from '@/utils/memberSorting'
 import {
   buildPersonSearchIndex,
-  matchesPersonSearch,
+  createPersonMatcher,
   type PersonSearchIndex
 } from '@/utils/search'
 
@@ -66,13 +66,13 @@ export default function MemberList({
   }, [initialPersons])
 
   const filteredPersons = useMemo(() => {
-    const query = deferredSearchTerm
+    const match = createPersonMatcher(deferredSearchTerm)
     const filterOption = deferredFilterOption
 
     return initialPersons.filter((person) => {
       const index = searchIndex.get(person.id)
       const matchesSearch =
-        !query.trim() || (!!index && matchesPersonSearch(index, query))
+        !!index && match(index)
 
       return matchesSearch && matchesPersonFilter(person, filterOption)
     })
