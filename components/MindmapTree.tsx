@@ -1,15 +1,17 @@
 'use client'
 
 import { Share2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { useMemberListView } from '@/context/useMemberListView'
+import { usePanZoom } from '@/hooks/usePanZoom'
 import { useI18n } from '@/lib/i18n/useI18n'
 import { Person, Relationship } from '@/types'
 import { buildAdjacencyLists } from '@/utils/treeHelpers'
 
 import { MindmapContextData, MindmapNode } from './MindmapNode'
 import MindmapToolbar from './MindmapToolbar'
+import { TreeToolbarControls } from './TreeToolbar'
 
 const DEFAULT_AUTO_COLLAPSE_LEVEL = 2
 
@@ -28,6 +30,8 @@ export default function MindmapTree({
 }: MindmapTreeProps) {
   const { showAvatar, setMemberModalId } = useMemberListView()
   const { t } = useI18n()
+  const viewport = useRef<HTMLDivElement>(null)
+  const { scale, handlers } = usePanZoom(viewport)
   const [hideDaughtersInLaw, setHideDaughtersInLaw] = useState(false)
   const [hideSonsInLaw, setHideSonsInLaw] = useState(false)
   const [hideDaughters, setHideDaughters] = useState(false)
@@ -95,7 +99,16 @@ export default function MindmapTree({
   }
 
   return (
-    <div className='relative flex h-full min-h-[calc(100vh-140px)] w-full justify-start overflow-x-auto p-4 sm:p-6 lg:justify-center lg:p-8'>
+    <div ref={viewport} tabIndex={0} role='group' aria-label={t('viewMindmap')}
+      onKeyDown={handlers.handleKeyDown}
+      onPointerDown={handlers.handlePointerDown}
+      onPointerMove={handlers.handlePointerMove}
+      onPointerUp={handlers.handlePointerUpOrLeave}
+      onPointerCancel={handlers.handlePointerUpOrLeave}
+      onPointerLeave={handlers.handlePointerUpOrLeave}
+      onClickCapture={handlers.handleClickCapture}
+      onDragStart={(event) => event.preventDefault()}
+      className='relative h-full w-full cursor-grab overflow-auto overscroll-contain [touch-action:pan-x_pan-y]'>
       <MindmapToolbar
         hideDaughtersInLaw={hideDaughtersInLaw}
         setHideDaughtersInLaw={setHideDaughtersInLaw}
@@ -114,13 +127,21 @@ export default function MindmapTree({
         autoCollapseLevel={autoCollapseLevel}
         setAutoCollapseLevel={setAutoCollapseLevel}
         setExpandSignal={setExpandSignal}
-        canEdit={canEdit}
-      />
+        canEdit={canEdit}>
+        <TreeToolbarControls
+          scale={scale}
+          handleZoomIn={handlers.handleZoomIn}
+          handleZoomOut={handlers.handleZoomOut}
+          handleResetZoom={handlers.handleResetZoom}
+          handleCenter={() => viewport.current?.scrollTo({ left: 0, top: 0 })}
+        />
+      </MindmapToolbar>
 
       {/* Root Container */}
       <div
         id='export-container'
-        className='min-w-max p-10 px-0 pb-20 font-sans sm:px-8'>
+        style={{ zoom: scale }}
+        className='mx-auto w-max p-4 pb-20 font-sans sm:p-8'>
         {roots.map((root, index) => (
           <MindmapNode
             key={root.id}

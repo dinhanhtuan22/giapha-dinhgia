@@ -9,10 +9,12 @@ import PersonSelector from './PersonSelector'
 
 export default function RootSelector({
   persons,
-  currentRootId
+  currentRootId,
+  onBeforeChange
 }: {
   persons: Person[]
   currentRootId: string
+  onBeforeChange?: () => void
 }) {
   const { t } = useI18n()
   const { setRootId } = useMemberListView()
@@ -22,13 +24,14 @@ export default function RootSelector({
       persons={persons}
       selectedId={currentRootId}
       onSelect={(id) => {
-        if (!id) return
+        if (!id || id === currentRootId) return
+        onBeforeChange?.()
         setRootId(id)
         saveChosenRoot(window.localStorage, id)
       }}
       placeholder={t('choosePerson')}
       label={t('displayRoot')}
-      className='w-full sm:w-72'
+      className='min-w-0 flex-1 md:w-64 md:flex-none'
     />
   )
 }

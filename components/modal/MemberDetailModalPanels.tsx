@@ -5,6 +5,7 @@ import { AlertCircle } from 'lucide-react'
 
 import MemberForm from '@/components/MemberForm'
 import { MemberDetailSkeleton } from '@/context/memberDetail/MemberDetailSkeleton'
+import { PersonalActions } from '@/components/PersonalBranch'
 import MemberDetailContent from '@/context/MemberDetailContent'
 import { useI18n } from '@/lib/i18n/useI18n'
 import { Person } from '@/types'
@@ -123,6 +124,7 @@ export function DetailPanel({
       animate={{ opacity: 1 }}
       transition={{ duration: 0.12 }}
       className='custom-scrollbar flex-1 overflow-y-auto'>
+      <PersonalActions person={person} />
       <MemberDetailContent
         person={person}
         privateData={privateData}

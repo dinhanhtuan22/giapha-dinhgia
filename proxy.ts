@@ -1,17 +1,17 @@
 import { type NextRequest } from 'next/server'
 
-import { localeFromAcceptLanguage } from '@/lib/i18n/locales'
+import { defaultLocale } from '@/lib/i18n/locales'
 import { updateSession } from '@/utils/supabase/middleware'
 
 const LOCALE_COOKIE = 'locale'
 
 export async function proxy(request: NextRequest) {
-  // First visit: pick the language from the browser once. The request cookie
+  // First visit: start in Vietnamese. The request cookie
   // makes this very page render in it; the response cookie keeps it. A
   // language chosen later in the app overwrites the cookie.
   const firstLocale = request.cookies.has(LOCALE_COOKIE)
     ? null
-    : localeFromAcceptLanguage(request.headers.get('accept-language'))
+    : defaultLocale
   if (firstLocale) request.cookies.set(LOCALE_COOKIE, firstLocale)
 
   const response = await updateSession(request)

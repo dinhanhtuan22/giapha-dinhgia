@@ -1,6 +1,6 @@
 'use client'
 
-import { Crosshair, ZoomIn, ZoomOut } from 'lucide-react'
+import { Crosshair, Scan, ZoomIn, ZoomOut } from 'lucide-react'
 
 import { useI18n } from '@/lib/i18n/useI18n'
 
@@ -12,6 +12,7 @@ interface TreeToolbarProps extends BaseToolbarProps {
   handleZoomOut: () => void
   handleResetZoom: () => void
   handleCenter: () => void
+  handleFit?: () => void
 }
 
 type TreeToolbarControlsProps = Pick<
@@ -21,6 +22,7 @@ type TreeToolbarControlsProps = Pick<
   | 'handleZoomOut'
   | 'handleResetZoom'
   | 'handleCenter'
+  | 'handleFit'
 >
 
 export function TreeToolbarControls({
@@ -28,18 +30,20 @@ export function TreeToolbarControls({
   handleZoomIn,
   handleZoomOut,
   handleResetZoom,
-  handleCenter
+  handleCenter,
+  handleFit
 }: TreeToolbarControlsProps) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
+  const fit = locale === 'vi' ? 'Thu gọn vào khung' : 'Fit to view'
 
   return (
     <>
       {/* Zoom Controls */}
-      <div className='flex h-10 items-center overflow-hidden rounded-full border border-stone-200/60 bg-white/80 backdrop-blur-md transition-opacity'>
+      <div className='flex h-10 items-center max-lg:h-11 overflow-hidden rounded-full border border-stone-200/60 bg-white/80 backdrop-blur-md transition-opacity'>
         <button
           type='button'
           onClick={handleZoomOut}
-          className='h-full px-3 text-stone-600 transition-colors hover:bg-stone-100/50 disabled:opacity-50'
+          className='h-full px-3 max-lg:min-w-11 text-stone-600 transition-colors hover:bg-stone-100/50 disabled:opacity-50'
           aria-label={t('zoomOut')}
           title={t('zoomOut')}
           disabled={scale <= 0.3}>
@@ -55,7 +59,7 @@ export function TreeToolbarControls({
         <button
           type='button'
           onClick={handleZoomIn}
-          className='h-full px-3 text-stone-600 transition-colors hover:bg-stone-100/50 disabled:opacity-50'
+          className='h-full px-3 max-lg:min-w-11 text-stone-600 transition-colors hover:bg-stone-100/50 disabled:opacity-50'
           aria-label={t('zoomIn')}
           title={t('zoomIn')}
           disabled={scale >= 2}>
@@ -63,11 +67,16 @@ export function TreeToolbarControls({
         </button>
       </div>
 
-      {/* Center Button */}
+      {handleFit && (
+        <button type='button' aria-label={fit} title={fit} onClick={handleFit}
+          className='grid size-11 place-items-center rounded-full border border-border bg-surface text-secondary hover:bg-neutral'>
+          <Scan className='size-4' aria-hidden='true' />
+        </button>
+      )}
       <button
         type='button'
         onClick={handleCenter}
-        className='flex size-10 items-center justify-center rounded-full border border-stone-200/60 bg-white/80 text-stone-600 backdrop-blur-md transition-colors hover:bg-white hover:text-stone-900'
+        className='flex size-10 items-center max-lg:size-11 justify-center rounded-full border border-stone-200/60 bg-white/80 text-stone-600 backdrop-blur-md transition-colors hover:bg-white hover:text-stone-900'
         aria-label={t('centerTree')}
         title={t('centerTree')}>
         <Crosshair className='size-4' aria-hidden='true' />
@@ -82,6 +91,7 @@ export default function TreeToolbar({
   handleZoomOut,
   handleResetZoom,
   handleCenter,
+  handleFit,
   ...baseProps
 }: TreeToolbarProps) {
   return (
@@ -92,6 +102,7 @@ export default function TreeToolbar({
         handleZoomOut={handleZoomOut}
         handleResetZoom={handleResetZoom}
         handleCenter={handleCenter}
+        handleFit={handleFit}
       />
     </BaseToolbar>
   )

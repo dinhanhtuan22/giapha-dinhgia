@@ -88,7 +88,7 @@ export default function BaseToolbar({
 
   return createPortal(
     <div
-      className='flex w-max flex-wrap items-center justify-center gap-2'
+      className='flex w-max max-w-full flex-wrap items-center justify-center gap-2 max-sm:gap-1'
       ref={filtersRef}>
       {/* Custom Controls (Zoom or Expand/Collapse) */}
       {children}
@@ -99,7 +99,7 @@ export default function BaseToolbar({
           type='button'
           {...disclosureButtonProps(t('show'), showFilters, filtersPanelId)}
           onClick={() => setShowFilters(!showFilters)}
-          className={`flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition duration-300 ${
+          className={`flex h-10 items-center gap-2 rounded-full border px-4 max-lg:h-11 max-sm:px-3 text-sm font-medium transition duration-300 ${
             showFilters
               ? 'border-amber-200 bg-amber-100/90 text-amber-800'
               : 'border-stone-200/60 bg-white/80 text-stone-600 backdrop-blur-md hover:bg-white hover:text-stone-900'
@@ -116,7 +116,7 @@ export default function BaseToolbar({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.95 }}
               transition={{ duration: 0.15, ease: 'easeOut' }}
-              className='absolute top-full right-0 z-50 mt-2 flex w-48 flex-col gap-3 rounded-3xl border border-border bg-surface/95 p-4 backdrop-blur-xl'>
+              className='map-menu absolute top-full right-0 z-50 mt-2 flex max-h-[60dvh] w-48 flex-col overflow-y-auto overscroll-contain gap-3 rounded-3xl border border-border bg-surface/95 p-4 backdrop-blur-xl'>
               <div className='mb-1 text-sm font-medium text-stone-500'>
                 {t('display')}
               </div>

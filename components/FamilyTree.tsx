@@ -19,6 +19,7 @@ import { useMemberListView } from '@/context/useMemberListView'
 import { usePanZoom } from '@/hooks/usePanZoom'
 import { useI18n } from '@/lib/i18n/useI18n'
 import { Person, Relationship } from '@/types'
+import { clampScale } from '@/utils/pinchZoom'
 import { createCollapseStore } from '@/utils/treeCollapseStore'
 import {
   buildAdjacencyLists,
@@ -28,6 +29,7 @@ import {
   getFilteredTreeData
 } from '@/utils/treeHelpers'
 
+import TreeOverview from './TreeOverview'
 import TreeToolbar from './TreeToolbar'
 
 const DEFAULT_AUTO_COLLAPSE_LEVEL = 4
@@ -69,6 +71,7 @@ export default function FamilyTree({
 
   const {
     scale,
+    zoomTo,
     isPressed,
     isDragging,
     handlers: {
@@ -164,7 +167,10 @@ export default function FamilyTree({
 
   // Center once the new layout has been committed
   useEffect(() => {
-    const raf = requestAnimationFrame(centerTree)
+    const raf = requestAnimationFrame(() => {
+      centerTree()
+      if (containerRef.current) containerRef.current.scrollTop = 0
+    })
     return () => cancelAnimationFrame(raf)
   }, [autoCollapsed, centerTree])
 
@@ -236,9 +242,33 @@ export default function FamilyTree({
     }
   }, [])
 
-  const handleCenter = centerTree
+  const handleCenter = () => {
+    centerTree()
+    if (containerRef.current) containerRef.current.scrollTop = 0
+  }
+  const handleFit = () => {
+    const viewport = containerRef.current
+    if (!viewport || !naturalSize) return
+    const factor = Math.min(viewport.clientWidth / naturalSize.width, viewport.clientHeight / naturalSize.height, 1)
+    zoomTo(clampScale(Math.floor(factor * 100) / 100))
+    requestAnimationFrame(handleCenter)
+  }
 
   const hasTree = roots.length > 0
+  // Start at native text size. Only an explicit zoom or fit changes the scale.
+  useLayoutEffect(() => {
+    const viewport = containerRef.current
+    if (!viewport) return
+    let width = viewport.clientWidth
+    const observer = new ResizeObserver(() => {
+      const next = viewport.clientWidth
+      if (width && next && next !== width) viewport.scrollLeft += (width - next) / 2
+      width = next
+    })
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [hasTree])
+
   useEffect(() => {
     const el = treeRef.current
     if (!el) return
@@ -261,12 +291,14 @@ export default function FamilyTree({
 
   return (
     <div className='relative h-full w-full'>
+      <TreeOverview viewport={containerRef} tree={treeRef} scale={scale} />
       <TreeToolbar
         scale={scale}
         handleZoomIn={handleZoomIn}
         handleZoomOut={handleZoomOut}
         handleResetZoom={handleResetZoom}
         handleCenter={handleCenter}
+        handleFit={handleFit}
         hideExpandButtons={hideExpandButtons}
         setHideExpandButtons={setHideExpandButtons}
         autoCollapseLevel={autoCollapseLevel}
@@ -291,7 +323,7 @@ export default function FamilyTree({
         role='group'
         aria-label={t('treeCanvasLabel')}
         aria-describedby={keyboardHintId}
-        className={`h-full w-full [touch-action:pan-x_pan-y] overflow-auto bg-stone-50 ${isPressed ? 'cursor-grabbing' : 'cursor-grab'}`}
+        className={`h-full w-full [touch-action:pan-x_pan-y] overflow-auto overscroll-contain bg-stone-50 ${isPressed ? 'cursor-grabbing' : 'cursor-grab'}`}
         tabIndex={0}
         onKeyDown={(e) => {
           // Keyboard users get the same "release" affordance as mouse users:
@@ -319,7 +351,7 @@ export default function FamilyTree({
         is narrower than the screen.
       */}
         <div
-          className='mx-auto'
+          className='mx-auto overflow-clip'
           style={
             naturalSize
               ? {

@@ -33,9 +33,9 @@ export default function MemberListToolbar({
 
   return (
     <div className='relative mb-8'>
-      <div className='relative z-10 flex w-full flex-col items-start justify-between gap-4 rounded-2xl border border-stone-200/60 bg-white/60 p-4 backdrop-blur-xl transition-colors duration-300 sm:flex-row sm:items-center sm:p-5'>
-        <div className='flex w-full flex-1 flex-col gap-4 sm:w-auto sm:flex-row'>
-          <div className='group relative max-w-sm flex-1'>
+      <div className='relative z-10 flex w-full flex-col items-start justify-between gap-4 rounded-2xl border border-stone-200/60 bg-white/60 p-4 backdrop-blur-xl transition-colors duration-300 lg:flex-row lg:items-center sm:p-5'>
+        <div className='flex w-full min-w-0 flex-1 flex-col gap-2 md:flex-row'>
+          <div className='group relative min-w-0 flex-1'>
             <Search className='absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-stone-400 transition-colors group-focus-within:text-amber-500' />
             <input
               type='search'
@@ -53,19 +53,19 @@ export default function MemberListToolbar({
               <button
                 type='button'
                 onClick={() => onSearchTermChange('')}
-                className='absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-700'
+                className='absolute top-1/2 right-2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-700'
                 aria-label={t('clearSearch')}
                 title={t('clearSearch')}>
                 <X className='size-4' />
               </button>
             )}
           </div>
-          <div className='flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row sm:gap-3'>
-            <div className='relative w-full sm:w-auto'>
+          <div className='grid w-full grid-cols-2 items-center gap-2 md:flex md:w-auto'>
+            <div className='relative w-full min-w-0 md:w-auto'>
               <Filter className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400' />
               <select
                 aria-label={t('filterLabel')}
-                className='w-full appearance-none rounded-xl border border-stone-200/80 bg-white/90 py-2.5 pr-8 pl-9 text-sm font-medium text-stone-700 transition hover:border-amber-300 focus:border-amber-400 focus:bg-white focus:ring-2 focus:ring-amber-500/20 focus:outline-none sm:w-40'
+                className='w-full appearance-none rounded-xl border border-stone-200/80 bg-white/90 py-2.5 pr-8 pl-9 text-sm font-medium text-stone-700 transition hover:border-amber-300 focus:border-amber-400 focus:bg-white focus:ring-2 focus:ring-amber-500/20 focus:outline-none md:w-40'
                 value={filterOption}
                 onChange={(e) => onFilterOptionChange(e.target.value)}>
                 <option value='all'>{t('all')}</option>
@@ -104,11 +104,11 @@ export default function MemberListToolbar({
               </div>
             </div>
 
-            <div className='relative w-full sm:w-auto'>
+            <div className='relative w-full min-w-0 md:w-auto'>
               <ArrowUpDown className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone-400' />
               <select
                 aria-label={t('sortLabel')}
-                className='w-full appearance-none rounded-xl border border-stone-200/80 bg-white/90 py-2.5 pr-8 pl-9 text-sm font-medium text-stone-700 transition hover:border-amber-300 focus:border-amber-400 focus:bg-white focus:ring-2 focus:ring-amber-500/20 focus:outline-none sm:w-52'
+                className='w-full appearance-none rounded-xl border border-stone-200/80 bg-white/90 py-2.5 pr-8 pl-9 text-sm font-medium text-stone-700 transition hover:border-amber-300 focus:border-amber-400 focus:bg-white focus:ring-2 focus:ring-amber-500/20 focus:outline-none md:w-52'
                 value={sortOption}
                 onChange={(e) => onSortOptionChange(e.target.value)}>
                 <option value='birth_asc'>{t('birthAsc')}</option>
@@ -139,7 +139,7 @@ export default function MemberListToolbar({
         {canEdit && (
           <button
             onClick={() => setShowCreateMember(true)}
-            className='btn-primary'>
+            className='btn-primary w-full md:w-auto'>
             <Plus className='size-4' strokeWidth={2.5} />
             {t('addMember')}
           </button>

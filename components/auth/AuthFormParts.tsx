@@ -1,8 +1,8 @@
 'use client'
 
 import { AnimatePresence, m } from 'framer-motion'
-import { UserPlus } from 'lucide-react'
-import { ReactNode } from 'react'
+import { Eye, EyeOff, UserPlus } from 'lucide-react'
+import { ReactNode, useState } from 'react'
 
 import { useI18n } from '@/lib/i18n/useI18n'
 
@@ -30,6 +30,11 @@ export function AuthField({
   value: string
   onChange: (value: string) => void
 }) {
+  const [visible, setVisible] = useState(false)
+  const { locale } = useI18n()
+  const toggleLabel = locale === 'vi'
+    ? (visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu')
+    : (visible ? 'Hide password' : 'Show password')
   return (
     <div className='relative'>
       <label
@@ -46,14 +51,24 @@ export function AuthField({
         <input
           id={id}
           name={id}
-          type={type}
+          type={type === 'password' && visible ? 'text' : type}
           autoComplete={autoComplete}
           required={required}
-          className={inputClasses}
+          className={type === 'password' ? inputClasses + ' pr-12!' : inputClasses}
           placeholder={placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />
+        {type === 'password' && (
+          <button
+            type='button'
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            onClick={() => setVisible(!visible)}
+            className='absolute right-1 grid size-11 place-items-center rounded-full text-secondary hover:bg-neutral'>
+            {visible ? <EyeOff aria-hidden='true' className='size-5' /> : <Eye aria-hidden='true' className='size-5' />}
+          </button>
+        )}
       </div>
     </div>
   )

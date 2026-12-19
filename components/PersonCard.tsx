@@ -127,11 +127,11 @@ function PersonCard({ person }: PersonCardProps) {
         className={`absolute -right-10 -top-10 w-32 h-32 rounded-full blur-[50px] opacity-20 transition duration-500 group-hover:opacity-40 group-hover:scale-125 ${person.gender === "male" ? "bg-sky-400" : person.gender === "female" ? "bg-rose-400" : "bg-stone-400"}`}
       /> */}
 
-      <div className='relative z-10 flex items-center space-x-4'>
+      <div className='relative z-10 flex items-center gap-2 sm:gap-4'>
         <PersonAvatar person={person} />
 
         <div className='min-w-0 flex-1'>
-          <h3 className='mb-1.5 truncate text-left text-base font-semibold text-stone-900 transition-colors group-hover:text-amber-700 sm:text-lg'>
+          <h3 className='mb-1.5 text-left break-words text-base font-semibold text-stone-900 transition-colors group-hover:text-amber-700 sm:text-lg'>
             {person.full_name}
           </h3>
           <p className='flex items-center gap-1.5 truncate text-sm font-medium text-stone-500'>

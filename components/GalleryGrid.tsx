@@ -160,7 +160,7 @@ export default function GalleryGrid({
   return (
     <>
       {viewMode === 'grid' ? (
-        <div className='columns-1 gap-4 space-y-4 sm:columns-2 lg:columns-3 xl:columns-4'>
+        <div className='columns-1 gap-2 space-y-2 min-[420px]:columns-2 sm:gap-4 sm:space-y-4 lg:columns-3 xl:columns-4'>
           {items.map((item) => (
             <div
               key={item.id}
@@ -176,7 +176,7 @@ export default function GalleryGrid({
 
               {/* Overlay */}
               <div
-                className={`absolute inset-0 flex flex-col justify-end bg-linear-to-t from-stone-900/80 via-stone-900/20 to-transparent p-5 opacity-0 transition-opacity duration-300 ${revealOnInteract}`}>
+                className={`absolute inset-0 flex flex-col justify-end bg-linear-to-t from-stone-900/80 via-stone-900/20 to-transparent p-3 sm:p-5 opacity-0 transition-opacity duration-300 ${revealOnInteract}`}>
                 <div
                   className={`translate-y-4 transform transition-transform duration-300 ${slideInOnInteract}`}>
                   <h3 className='mb-1 line-clamp-2 text-lg leading-tight font-semibold text-white'>

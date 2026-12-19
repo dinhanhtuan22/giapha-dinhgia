@@ -18,11 +18,11 @@ export function MindmapExpandControls({
   const expandLabel = `${t('expand')} ${t('all')}`
 
   return (
-    <div className='flex h-10 items-center overflow-hidden rounded-full border border-stone-200/60 bg-white/80 backdrop-blur-md transition-opacity'>
+    <div className='flex h-11 items-center overflow-hidden rounded-full border border-stone-200/60 bg-white/80 backdrop-blur-md transition-opacity'>
       <button
         type='button'
         onClick={() => setExpandSignal({ type: 'collapse', ts: Date.now() })}
-        className='flex h-full items-center gap-1.5 px-3 font-medium text-stone-600 transition-colors hover:bg-stone-100/50 md:px-4'
+        className='flex h-full min-w-11 items-center gap-1.5 px-3 font-medium text-stone-600 transition-colors hover:bg-stone-100/50 md:px-4'
         aria-label={collapseLabel}
         title={collapseLabel}>
         <ChevronsDownUp className='size-4' aria-hidden='true' />
@@ -33,7 +33,7 @@ export function MindmapExpandControls({
       <button
         type='button'
         onClick={() => setExpandSignal({ type: 'expand', ts: Date.now() })}
-        className='flex h-full items-center gap-1.5 border-r border-stone-200/50 px-3 font-medium text-stone-600 transition-colors hover:bg-stone-100/50 md:px-4'
+        className='flex h-full min-w-11 items-center gap-1.5 border-r border-stone-200/50 px-3 font-medium text-stone-600 transition-colors hover:bg-stone-100/50 md:px-4'
         aria-label={expandLabel}
         title={expandLabel}>
         <ChevronsUpDown className='size-4' aria-hidden='true' />
@@ -47,11 +47,13 @@ export function MindmapExpandControls({
 
 export default function MindmapToolbar({
   setExpandSignal,
+  children,
   ...baseProps
 }: MindmapToolbarProps) {
   return (
     <BaseToolbar {...baseProps}>
       <MindmapExpandControls setExpandSignal={setExpandSignal} />
+      {children}
     </BaseToolbar>
   )
 }

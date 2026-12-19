@@ -255,12 +255,12 @@ export default function MemberForm({
         variants={formSectionVariants}
         initial='hidden'
         animate='show'
-        className='rounded-2xl border border-stone-200/80 bg-white/80 p-5 sm:p-8'>
+        className='rounded-2xl border border-stone-200/80 bg-white/80 p-3 sm:p-6'>
         <h3 className='mb-6 flex items-center gap-2 border-b border-stone-100 pb-4 font-serif text-lg font-semibold text-stone-800 sm:text-xl'>
           <User className='size-5 text-amber-600' />
           {t('generalInfo')}
         </h3>
-        <div className='grid grid-cols-1 gap-6 md:grid-cols-2'>
+        <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
           <MemberGeneralFields
             fullName={fullName}
             onFullNameChange={setFullName}

@@ -20,7 +20,7 @@ export async function generateMetadata() {
 export default async function HomePage() {
   const { t, locale } = await getServerTranslations()
   return (
-    <div className='relative flex min-h-screen flex-col overflow-hidden bg-neutral selection:bg-amber-200 selection:text-amber-900'>
+    <div className='relative flex min-h-dvh flex-col overflow-hidden bg-neutral selection:bg-amber-200 selection:text-amber-900'>
       <JsonLd
         data={websiteJsonLd({ description: t('landingDescription'), locale })}
       />
@@ -33,11 +33,11 @@ export default async function HomePage() {
         <div className='absolute top-[20%] left-[-10%] h-[60vw] max-h-[800px] w-[60vw] max-w-[800px] rounded-full bg-rose-200/20 mix-blend-multiply blur-[120px]' />
       </div>
 
-      <div className='absolute top-6 right-6 z-20'>
+      <div className='relative z-20 flex justify-end px-4 pt-2 sm:px-6 sm:pt-4'>
         <LanguageSwitcher />
       </div>
 
-      <main className='relative z-10 flex w-full flex-1 flex-col items-center justify-center px-4 py-20 md:py-32'>
+      <main className='relative z-10 flex w-full flex-1 flex-col items-center justify-center px-4 py-6 sm:px-6 sm:py-8'>
         <LandingHero siteName={config.siteName} />
       </main>
 

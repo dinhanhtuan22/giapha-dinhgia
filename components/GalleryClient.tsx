@@ -105,7 +105,7 @@ export default function GalleryClient({
   return (
     <GalleryImageErrorContext.Provider value={handleImageError}>
       <>
-        <div className='mb-8 flex flex-col items-stretch justify-between gap-4 sm:mb-12 sm:flex-row sm:items-center'>
+        <div className='mb-4 flex flex-col items-stretch justify-between gap-4 lg:mb-8 lg:flex-row lg:items-center'>
           <div className='flex items-center gap-3'>
             <div>
               <h1 className='title'>{t('galleryTitle')}</h1>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter, Playfair_Display } from 'next/font/google'
 
+import { ReadingPreference } from '@/components/ReadingSize'
 import MotionProvider from '@/components/MotionProvider'
 import { I18nProvider } from '@/lib/i18n/I18nProvider'
 import { getMessages } from '@/lib/i18n/messages'
@@ -43,6 +44,7 @@ export default async function RootLayout({
     <html lang={locale}>
       <body
         className={`${inter.variable} ${playfair.variable} relative font-sans antialiased`}>
+        <ReadingPreference />
         <MotionProvider>
           <I18nProvider initialLocale={locale} messages={getMessages(locale)}>
             {children}

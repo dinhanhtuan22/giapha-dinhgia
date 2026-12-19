@@ -228,6 +228,7 @@ export function usePanZoom(
 
   return {
     scale,
+    zoomTo,
     isPressed,
     isDragging,
     handlers: {
