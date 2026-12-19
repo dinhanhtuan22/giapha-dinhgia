@@ -69,6 +69,7 @@ export default function FamilyTree({
 
   const {
     scale,
+    zoomTo,
     isPressed,
     isDragging,
     handlers: {
@@ -239,6 +240,34 @@ export default function FamilyTree({
   const handleCenter = centerTree
 
   const hasTree = roots.length > 0
+  // Choose a readable starting scale once. Rotation and split-screen resizing
+  // should preserve manual zoom and the branch at the centre of the viewport.
+  const initialized = useRef(false)
+  useLayoutEffect(() => {
+    const viewport = containerRef.current
+    const tree = treeRef.current
+    if (!viewport || !tree) return
+
+    let previousWidth = 0
+    const resize = () => {
+      const width = viewport.clientWidth
+      if (!width || !tree.offsetWidth) return
+      if (!initialized.current) {
+        initialized.current = true
+        const minimum = width < 640 ? 0.8 : width < 1024 ? 0.9 : 1
+        const fit = width / tree.offsetWidth
+        zoomTo(Math.min(1, Math.max(minimum, fit)), { x: 0, y: 0 })
+      } else if (previousWidth && previousWidth !== width) {
+        viewport.scrollLeft += (previousWidth - width) / 2
+      }
+      previousWidth = width
+    }
+    resize()
+    const observer = new ResizeObserver(resize)
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [hasTree, zoomTo])
+
   useEffect(() => {
     const el = treeRef.current
     if (!el) return
@@ -291,7 +320,7 @@ export default function FamilyTree({
         role='group'
         aria-label={t('treeCanvasLabel')}
         aria-describedby={keyboardHintId}
-        className={`h-full w-full [touch-action:pan-x_pan-y] overflow-auto bg-stone-50 ${isPressed ? 'cursor-grabbing' : 'cursor-grab'}`}
+        className={`h-full w-full [touch-action:pan-x_pan-y] overflow-auto overscroll-contain bg-stone-50 ${isPressed ? 'cursor-grabbing' : 'cursor-grab'}`}
         tabIndex={0}
         onKeyDown={(e) => {
           // Keyboard users get the same "release" affordance as mouse users:

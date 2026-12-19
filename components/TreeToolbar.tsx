@@ -35,11 +35,11 @@ export function TreeToolbarControls({
   return (
     <>
       {/* Zoom Controls */}
-      <div className='flex h-10 items-center overflow-hidden rounded-full border border-stone-200/60 bg-white/80 backdrop-blur-md transition-opacity'>
+      <div className='flex h-10 items-center max-lg:h-11 overflow-hidden rounded-full border border-stone-200/60 bg-white/80 backdrop-blur-md transition-opacity'>
         <button
           type='button'
           onClick={handleZoomOut}
-          className='h-full px-3 text-stone-600 transition-colors hover:bg-stone-100/50 disabled:opacity-50'
+          className='h-full px-3 max-lg:min-w-11 text-stone-600 transition-colors hover:bg-stone-100/50 disabled:opacity-50'
           aria-label={t('zoomOut')}
           title={t('zoomOut')}
           disabled={scale <= 0.3}>
@@ -55,7 +55,7 @@ export function TreeToolbarControls({
         <button
           type='button'
           onClick={handleZoomIn}
-          className='h-full px-3 text-stone-600 transition-colors hover:bg-stone-100/50 disabled:opacity-50'
+          className='h-full px-3 max-lg:min-w-11 text-stone-600 transition-colors hover:bg-stone-100/50 disabled:opacity-50'
           aria-label={t('zoomIn')}
           title={t('zoomIn')}
           disabled={scale >= 2}>
@@ -67,7 +67,7 @@ export function TreeToolbarControls({
       <button
         type='button'
         onClick={handleCenter}
-        className='flex size-10 items-center justify-center rounded-full border border-stone-200/60 bg-white/80 text-stone-600 backdrop-blur-md transition-colors hover:bg-white hover:text-stone-900'
+        className='flex size-10 items-center max-lg:size-11 justify-center rounded-full border border-stone-200/60 bg-white/80 text-stone-600 backdrop-blur-md transition-colors hover:bg-white hover:text-stone-900'
         aria-label={t('centerTree')}
         title={t('centerTree')}>
         <Crosshair className='size-4' aria-hidden='true' />

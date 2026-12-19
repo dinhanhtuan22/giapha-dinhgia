@@ -314,7 +314,7 @@ export default function ExportButton({
         {...buttonProps}
         onClick={toggleMenu}
         disabled={isExporting}
-        className={`flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition duration-300 disabled:cursor-not-allowed disabled:opacity-50 ${
+        className={`flex h-10 items-center gap-2 rounded-full border px-4 max-lg:h-11 max-sm:px-3 text-sm font-medium transition duration-300 disabled:cursor-not-allowed disabled:opacity-50 ${
           showMenu
             ? 'border-amber-200 bg-amber-100/90 text-amber-800'
             : 'border-stone-200/60 bg-white/80 text-stone-600 backdrop-blur-md hover:bg-white hover:text-stone-900'
@@ -337,7 +337,7 @@ export default function ExportButton({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.15, ease: 'easeOut' }}
-            className='absolute top-full right-0 z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-stone-200/60 bg-white/90 py-2 backdrop-blur-xl sm:right-auto sm:left-0'>
+            className='absolute top-full right-0 z-50 mt-2 max-h-[60dvh] w-64 overflow-y-auto overscroll-contain rounded-2xl border border-stone-200/60 bg-white/90 py-2 backdrop-blur-xl sm:right-auto sm:left-0'>
             <button
               type='button'
               onClick={() => handleExport('png')}
