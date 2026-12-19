@@ -1,400 +1,285 @@
-"use server";
+'use server'
 
-import { Relationship } from "@/types";
-import { getIsAdmin, getSupabase } from "@/utils/supabase/queries";
-import { revalidatePath } from "next/cache";
+import { revalidatePath } from 'next/cache'
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-/**
- * Payload shape cho file backup JSON.
- * Các field DB-managed (created_at, updated_at) được giữ để tham khảo
- * nhưng sẽ bị loại bỏ khi import lại.
- */
-interface PersonExport {
-  id: string;
-  full_name: string;
-  gender: "male" | "female" | "other";
-  birth_year: number | null;
-  birth_month: number | null;
-  birth_day: number | null;
-  death_year: number | null;
-  death_month: number | null;
-  death_day: number | null;
-  death_lunar_year: number | null;
-  death_lunar_month: number | null;
-  death_lunar_day: number | null;
-  is_deceased: boolean;
-  is_in_law: boolean;
-  birth_order: number | null;
-  generation: number | null;
-  other_names: string | null;
-  avatar_url: string | null;
-  note: string | null;
-  // DB-managed fields (kept in export for traceability, stripped on import)
-  created_at?: string;
-  updated_at?: string;
-}
-
-interface RelationshipExport {
-  id?: string;
-  type: string;
-  person_a: string;
-  person_b: string;
-  note?: string | null;
-  created_at?: string;
-  updated_at?: string;
-}
-
-interface PersonDetailsPrivateExport {
-  person_id: string;
-  phone_number: string | null;
-  occupation: string | null;
-  current_residence: string | null;
-}
-
-interface CustomEventExport {
-  id: string;
-  name: string;
-  content: string | null;
-  event_date: string;
-  location: string | null;
-  created_by: string | null;
-}
-
-interface BackupPayload {
-  version: number;
-  timestamp: string;
-  persons: PersonExport[];
-  relationships: RelationshipExport[];
-  person_details_private?: PersonDetailsPrivateExport[];
-  custom_events?: CustomEventExport[];
-}
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-// Các field được phép insert vào bảng persons (loại bỏ created_at/updated_at)
-function sanitizePerson(
-  p: PersonExport,
-): Omit<PersonExport, "created_at" | "updated_at"> {
-  return {
-    id: p.id,
-    full_name: p.full_name,
-    gender: p.gender,
-    birth_year: p.birth_year ?? null,
-    birth_month: p.birth_month ?? null,
-    birth_day: p.birth_day ?? null,
-    death_year: p.death_year ?? null,
-    death_month: p.death_month ?? null,
-    death_day: p.death_day ?? null,
-    death_lunar_year: p.death_lunar_year ?? null,
-    death_lunar_month: p.death_lunar_month ?? null,
-    death_lunar_day: p.death_lunar_day ?? null,
-    is_deceased: p.is_deceased ?? false,
-    is_in_law: p.is_in_law ?? false,
-    birth_order: p.birth_order ?? null,
-    generation: p.generation ?? null,
-    other_names: p.other_names ?? null,
-    avatar_url: p.avatar_url ?? null,
-    note: p.note ?? null,
-  };
-}
-
-function sanitizeRelationship(
-  r: RelationshipExport,
-): Omit<RelationshipExport, "id" | "created_at" | "updated_at"> {
-  return {
-    type: r.type,
-    person_a: r.person_a,
-    person_b: r.person_b,
-    note: r.note ?? null,
-  };
-}
-
-function sanitizeCustomEvent(
-  e: CustomEventExport,
-): Omit<CustomEventExport, "created_by"> {
-  return {
-    id: e.id,
-    name: e.name,
-    content: e.content ?? null,
-    event_date: e.event_date,
-    location: e.location ?? null,
-  };
-}
+import type { TranslationKey } from '@/lib/i18n/messages'
+import { getServerTranslations } from '@/lib/i18n/server'
+import { remapImportIds } from '@/utils/appendImport'
+import {
+  BACKUP_VERSION,
+  buildRestorePayload,
+  isMissingRestoreFunction,
+  legacyCustomEventRows,
+  legacyPersonRows,
+  toCustomEventExport,
+  toPersonExport,
+  validateImportPayload,
+  type BackupPayload,
+  type CustomEventExport,
+  type GalleryTagExport,
+  type ImportPayload,
+  type PersonDetailsPrivateExport,
+  type PersonExport,
+  type RelationshipExport,
+  type RestoreCounts,
+  type RestorePayload,
+  type Translator
+} from '@/utils/backupPayload'
+import { filterBranch } from '@/utils/branchExport'
+import { fetchAllRows } from '@/utils/supabase/fetchAll'
+import { getIsAdmin, getSupabase } from '@/utils/supabase/queries'
 
 // ─── Export ───────────────────────────────────────────────────────────────────
 
 export async function exportData(
-  exportRootId?: string,
+  exportRootId?: string
 ): Promise<BackupPayload | { error: string }> {
-  const isAdmin = await getIsAdmin();
+  const [{ t }, isAdmin] = await Promise.all([
+    getServerTranslations(),
+    getIsAdmin()
+  ])
   if (!isAdmin) {
-    return { error: "Từ chối truy cập. Chỉ admin mới có quyền này." };
+    return { error: t('dataAccessDenied') }
   }
 
-  const supabase = await getSupabase();
+  const supabase = await getSupabase()
 
   // Fetch ALL rows using pagination to avoid the 1000-row Supabase limit.
-  const fetchAll = async (table: string, selectCols: string, orderBy: string) => {
-    let allData: any[] = [];
-    let from = 0;
-    const step = 1000;
-    while (true) {
-      const { data, error } = await supabase
+  // A unique tie-breaker column keeps the page boundaries stable.
+  const fetchAll = async <T>(
+    table: string,
+    selectCols: string,
+    orderBy: string,
+    tieBreaker = 'id'
+  ): Promise<T[]> => {
+    const { data, error } = await fetchAllRows<T>((from, to) => {
+      let query = supabase
         .from(table)
         .select(selectCols)
         .order(orderBy, { ascending: true })
-        .range(from, from + step - 1);
-      if (error) throw error;
-      if (!data || data.length === 0) break;
-      allData = allData.concat(data);
-      if (data.length < step) break;
-      from += step;
-    }
-    return allData;
-  };
+      if (tieBreaker !== orderBy) query = query.order(tieBreaker)
+      return query.range(from, to) as unknown as PromiseLike<{
+        data: T[] | null
+        error: { message: string } | null
+      }>
+    })
+    if (error) throw new Error(error.message)
+    return data
+  }
 
-  let allPersons, allRels, allPrivateDetails, allCustomEvents;
+  let allPersons: PersonExport[] = []
+  let allRels: RelationshipExport[] = []
+  let allPrivateDetails: PersonDetailsPrivateExport[] = []
+  let allCustomEvents: CustomEventExport[] = []
 
   try {
-    allPersons = await fetchAll(
-      "persons",
-      "id, full_name, gender, birth_year, birth_month, birth_day, death_year, death_month, death_day, death_lunar_year, death_lunar_month, death_lunar_day, is_deceased, is_in_law, birth_order, generation, other_names, avatar_url, note, created_at, updated_at",
-      "created_at"
-    );
-    allRels = await fetchAll(
-      "relationships",
-      "id, type, person_a, person_b, note, created_at, updated_at",
-      "created_at"
-    );
+    // '*' also works on databases without the burial_place column yet.
+    allPersons = (
+      await fetchAll<PersonExport>('persons', '*', 'created_at')
+    ).map(toPersonExport)
+    allRels = await fetchAll<RelationshipExport>(
+      'relationships',
+      'id, type, person_a, person_b, note, created_at, updated_at',
+      'created_at'
+    )
     // person_details_private might not have created_at, order by person_id
-    allPrivateDetails = await fetchAll(
-      "person_details_private",
-      "person_id, phone_number, occupation, current_residence",
-      "person_id"
-    );
-    allCustomEvents = await fetchAll(
-      "custom_events",
-      "id, name, content, event_date, location, created_by",
-      "event_date"
-    );
-  } catch (error: any) {
-    return { error: "Lỗi tải dữ liệu: " + error.message };
+    allPrivateDetails = await fetchAll<PersonDetailsPrivateExport>(
+      'person_details_private',
+      'person_id, phone_number, occupation, current_residence',
+      'person_id',
+      'person_id'
+    )
+    // '*' also works on databases without the recurrence column yet.
+    allCustomEvents = (
+      await fetchAll<CustomEventExport>('custom_events', '*', 'event_date')
+    ).map(toCustomEventExport)
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error)
+    return { error: t('loadDataError', { error: message }) }
   }
 
-  let exportPersons = (allPersons ?? []) as PersonExport[];
-  let exportRels = (allRels ?? []) as RelationshipExport[];
-  let exportPrivateDetails = (allPrivateDetails ??
-    []) as PersonDetailsPrivateExport[];
-  const exportCustomEvents = (allCustomEvents ?? []) as CustomEventExport[];
-
-  // If a root person is selected, filter the export to only their subtree
-  if (exportRootId && exportPersons.some((p) => p.id === exportRootId)) {
-    const includedPersonIds = new Set<string>([exportRootId]);
-
-    // Pre-calculate adjacency lists for O(1) lookup to improve performance with large datasets
-    const childrenMap = new Map<string, string[]>();
-    const spouseMap = new Map<string, string[]>();
-
-    exportRels.forEach((r) => {
-      if (r.type === "biological_child" || r.type === "adopted_child") {
-        if (!childrenMap.has(r.person_a)) childrenMap.set(r.person_a, []);
-        childrenMap.get(r.person_a)!.push(r.person_b);
-      } else if (r.type === "marriage") {
-        if (!spouseMap.has(r.person_a)) spouseMap.set(r.person_a, []);
-        if (!spouseMap.has(r.person_b)) spouseMap.set(r.person_b, []);
-        spouseMap.get(r.person_a)!.push(r.person_b);
-        spouseMap.get(r.person_b)!.push(r.person_a);
-      }
-    });
-
-    // 1. Traverse biological and adopted children recursively
-    const findDescendants = (parentId: string) => {
-      const children = childrenMap.get(parentId) || [];
-      children.forEach((childId) => {
-        if (!includedPersonIds.has(childId)) {
-          includedPersonIds.add(childId);
-          findDescendants(childId);
-        }
-      });
-    };
-    findDescendants(exportRootId);
-
-    // 2. Add spouses for everyone in the tree so far
-    const descendantsArray = Array.from(includedPersonIds); // snapshot current members
-    descendantsArray.forEach((personId) => {
-      const spouses = spouseMap.get(personId) || [];
-      spouses.forEach((spouseId) => {
-        includedPersonIds.add(spouseId);
-      });
-    });
-
-    // 3. Filter the payload
-    exportPersons = exportPersons.filter((p) => includedPersonIds.has(p.id));
-    exportRels = exportRels.filter(
-      (r) =>
-        includedPersonIds.has(r.person_a) && includedPersonIds.has(r.person_b),
-    );
-    exportPrivateDetails = exportPrivateDetails.filter((d) =>
-      includedPersonIds.has(d.person_id),
-    );
-    // custom_events are not person-scoped, so export all when subtree is selected
+  // Photo tags: a database that has not been upgraded yet has no tag table,
+  // which is the same as no tags, not a failed export.
+  let allGalleryTags: GalleryTagExport[] = []
+  try {
+    allGalleryTags = await fetchAll<GalleryTagExport>(
+      'gallery_item_persons',
+      'gallery_item_id, person_id',
+      'gallery_item_id',
+      'person_id'
+    )
+  } catch (error: unknown) {
+    console.error('Gallery tags not exported:', error)
   }
+
+  // A selected root limits the export to its branch (custom events have no
+  // person link, so they are always exported in full).
+  const {
+    persons: exportPersons,
+    relationships: exportRels,
+    details: exportPrivateDetails
+  } = filterBranch(
+    {
+      persons: allPersons,
+      relationships: allRels,
+      details: allPrivateDetails
+    },
+    exportRootId
+  )
+  const exportCustomEvents = allCustomEvents
+  const exportedIds = new Set(exportPersons.map((p) => p.id))
+  const exportGalleryTags = allGalleryTags.filter((tag) =>
+    exportedIds.has(tag.person_id)
+  )
 
   return {
-    version: 3, // v3: adds death_lunar_*, person_details_private, relationship note, custom_events
+    version: BACKUP_VERSION,
     timestamp: new Date().toISOString(),
     persons: exportPersons,
     relationships: exportRels,
     person_details_private: exportPrivateDetails,
     custom_events: exportCustomEvents,
-  };
+    gallery_item_persons: exportGalleryTags
+  }
 }
 
 // ─── Import ───────────────────────────────────────────────────────────────────
 
-export async function importData(
-  importPayload:
-    | BackupPayload
-    | {
-        persons: PersonExport[];
-        relationships: Relationship[];
-        person_details_private?: PersonDetailsPrivateExport[];
-        custom_events?: CustomEventExport[];
-      },
-) {
-  const isAdmin = await getIsAdmin();
+type SupabaseClient = Awaited<ReturnType<typeof getSupabase>>
+
+/**
+ * Restores a backup: replaces all members, relationships, private details and
+ * custom events. Runs as one database transaction through the
+ * `restore_backup` function, so a failure leaves the current data untouched.
+ */
+export async function importData(importPayload: ImportPayload) {
+  const [{ t }, isAdmin] = await Promise.all([
+    getServerTranslations(),
+    getIsAdmin()
+  ])
   if (!isAdmin) {
-    return { error: "Từ chối truy cập. Chỉ admin mới có quyền này." };
+    return { error: t('dataAccessDenied') }
   }
 
-  const supabase = await getSupabase();
+  const validationError = validateImportPayload(importPayload, t)
+  if (validationError) return { error: validationError }
 
-  if (!importPayload?.persons || !importPayload?.relationships) {
-    return { error: "Dữ liệu không hợp lệ. Vui lòng kiểm tra lại file JSON." };
+  const supabase = await getSupabase()
+  const payload = buildRestorePayload(importPayload)
+
+  const { data, error } = await supabase.rpc('restore_backup', { payload })
+  let imported: RestoreCounts
+  let warning: string | undefined
+
+  if (!error) {
+    imported = data as RestoreCounts
+  } else if (isMissingRestoreFunction(error)) {
+    // Database not upgraded yet: fall back to the old, non-atomic restore.
+    const legacy = await legacyImport(supabase, payload, t)
+    if ('error' in legacy) {
+      return { error: `${legacy.error} ${t('restoreUpgradeDatabase')}` }
+    }
+    imported = legacy
+    warning = t('restoreUpgradeDatabase')
+  } else {
+    return { error: t('restoreTransactionError', { error: error.message }) }
   }
 
-  if (importPayload.persons.length === 0) {
+  revalidatePath('/dashboard')
+  revalidatePath('/dashboard/members')
+  revalidatePath('/dashboard/data')
+
+  return { success: true, imported, warning }
+}
+
+/**
+ * Adds an import file (JSON backup, GEDCOM or CSV) to the current tree: every
+ * member and event gets a new id, then the `append_import` database function
+ * inserts the rows in one transaction. Nothing existing is deleted or
+ * changed; people in both the file and the tree end up twice, for the
+ * duplicate scan and merge to handle.
+ */
+export async function appendImportData(importPayload: ImportPayload) {
+  const [{ t }, isAdmin] = await Promise.all([
+    getServerTranslations(),
+    getIsAdmin()
+  ])
+  if (!isAdmin) {
+    return { error: t('dataAccessDenied') }
+  }
+
+  const validationError = validateImportPayload(importPayload, t)
+  if (validationError) return { error: validationError }
+
+  const supabase = await getSupabase()
+  const payload = buildRestorePayload(remapImportIds(importPayload))
+
+  const { data, error } = await supabase.rpc('append_import', { payload })
+  if (error) {
+    // No non-atomic fallback: half an import would be hard to undo by hand.
     return {
-      error: "File backup trống — không có thành viên nào để phục hồi.",
-    };
+      error: isMissingRestoreFunction(error)
+        ? t('appendImportUpgradeDatabase')
+        : t('appendImportError', { error: error.message })
+    }
   }
 
-  // 1. Xoá custom_events
-  const { error: delEventsError } = await supabase
-    .from("custom_events")
-    .delete()
-    .neq("id", "00000000-0000-0000-0000-000000000000");
+  revalidatePath('/dashboard')
+  revalidatePath('/dashboard/members')
+  revalidatePath('/dashboard/data')
 
-  if (delEventsError)
-    return {
-      error: "Lỗi khi xoá custom_events cũ: " + delEventsError.message,
-    };
+  return { success: true, imported: data as RestoreCounts }
+}
 
-  // 2. Xoá relationships (FK constraint)
-  const { error: delRelError } = await supabase
-    .from("relationships")
-    .delete()
-    .neq("id", "00000000-0000-0000-0000-000000000000");
+/**
+ * Restore path for databases without the `restore_backup` function: deletes
+ * then inserts in chunks, without a transaction.
+ */
+async function legacyImport(
+  supabase: SupabaseClient,
+  payload: RestorePayload,
+  t: Translator
+): Promise<RestoreCounts | { error: string }> {
+  const NIL_UUID = '00000000-0000-0000-0000-000000000000'
 
-  if (delRelError)
-    return { error: "Lỗi khi xoá relationships cũ: " + delRelError.message };
-
-  // 3. Xoá person_details_private (FK constraint on persons)
-  const { error: delPrivateError } = await supabase
-    .from("person_details_private")
-    .delete()
-    .neq("person_id", "00000000-0000-0000-0000-000000000000");
-
-  if (delPrivateError)
-    return {
-      error:
-        "Lỗi khi xoá person_details_private cũ: " + delPrivateError.message,
-    };
-
-  // 4. Xoá persons
-  const { error: delPersonsError } = await supabase
-    .from("persons")
-    .delete()
-    .neq("id", "00000000-0000-0000-0000-000000000000");
-
-  if (delPersonsError)
-    return { error: "Lỗi khi xoá persons cũ: " + delPersonsError.message };
-
-  // 5. Insert persons (sanitized — chỉ giữ các field schema hiện tại)
-  const CHUNK = 200;
-  const persons = importPayload.persons.map(sanitizePerson);
-
-  for (let i = 0; i < persons.length; i += CHUNK) {
-    const chunk = persons.slice(i, i + CHUNK);
-    const { error } = await supabase.from("persons").insert(chunk);
-    if (error)
-      return {
-        error: `Lỗi khi import persons (chunk ${i / CHUNK + 1}): ${error.message}`,
-      };
+  // Xoá theo thứ tự ràng buộc khoá ngoại
+  const deletions = [
+    ['custom_events', 'id', 'deleteEventsError'],
+    ['relationships', 'id', 'deleteRelationshipsError'],
+    ['person_details_private', 'person_id', 'deletePrivateDetailsError'],
+    ['persons', 'id', 'deletePersonsError']
+  ] as const
+  for (const [table, column, errorKey] of deletions) {
+    const { error } = await supabase.from(table).delete().neq(column, NIL_UUID)
+    if (error) return { error: t(errorKey, { error: error.message }) }
   }
 
-  // 6. Insert relationships (stripped of id/created_at to avoid conflicts)
-  // Filter out self-relationships to avoid "no_self_relationship" constraint violation
-  const relationships = importPayload.relationships
-    .filter((r) => r.person_a !== r.person_b)
-    .map(sanitizeRelationship);
-
-  for (let i = 0; i < relationships.length; i += CHUNK) {
-    const chunk = relationships.slice(i, i + CHUNK);
-    const { error } = await supabase.from("relationships").insert(chunk);
-    if (error)
-      return {
-        error: `Lỗi khi import relationships (chunk ${i / CHUNK + 1}): ${error.message}`,
-      };
-  }
-
-  // 7. Insert person_details_private (if present in payload)
-  let privateDetailsCount = 0;
-  const privateDetails = importPayload.person_details_private ?? [];
-  if (privateDetails.length > 0) {
-    for (let i = 0; i < privateDetails.length; i += CHUNK) {
-      const chunk = privateDetails.slice(i, i + CHUNK);
+  const CHUNK = 200
+  const insertions: Array<[string, object[], TranslationKey]> = [
+    ['persons', legacyPersonRows(payload.persons), 'importPersonsError'],
+    ['relationships', payload.relationships, 'importRelationshipsError'],
+    [
+      'person_details_private',
+      payload.person_details_private,
+      'importPrivateDetailsError'
+    ],
+    [
+      'custom_events',
+      legacyCustomEventRows(payload.custom_events),
+      'importEventsError'
+    ]
+  ]
+  for (const [table, rows, errorKey] of insertions) {
+    for (let i = 0; i < rows.length; i += CHUNK) {
       const { error } = await supabase
-        .from("person_details_private")
-        .insert(chunk);
+        .from(table)
+        .insert(rows.slice(i, i + CHUNK))
       if (error)
         return {
-          error: `Lỗi khi import person_details_private (chunk ${i / CHUNK + 1}): ${error.message}`,
-        };
+          error: t(errorKey, { chunk: i / CHUNK + 1, error: error.message })
+        }
     }
-    privateDetailsCount = privateDetails.length;
   }
 
-  // 8. Insert custom_events (if present in payload, strip created_by)
-  let customEventsCount = 0;
-  const customEvents = (importPayload.custom_events ?? []).map(
-    sanitizeCustomEvent,
-  );
-  if (customEvents.length > 0) {
-    for (let i = 0; i < customEvents.length; i += CHUNK) {
-      const chunk = customEvents.slice(i, i + CHUNK);
-      const { error } = await supabase.from("custom_events").insert(chunk);
-      if (error)
-        return {
-          error: `Lỗi khi import custom_events (chunk ${i / CHUNK + 1}): ${error.message}`,
-        };
-    }
-    customEventsCount = customEvents.length;
-  }
-
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/members");
-  revalidatePath("/dashboard/data");
-
-  return {
-    success: true,
-    imported: {
-      persons: persons.length,
-      relationships: relationships.length,
-      person_details_private: privateDetailsCount,
-      custom_events: customEventsCount,
-    },
-  };
+  return payload.counts
 }

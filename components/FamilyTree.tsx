@@ -1,305 +1,266 @@
-"use client";
+'use client'
 
-import React, {
+import {
   useCallback,
   useEffect,
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
-} from "react";
+  useSyncExternalStore
+} from 'react'
 
-import { usePanZoom } from "@/hooks/usePanZoom";
-import { Person, Relationship } from "@/types";
-import { Minus, Plus } from "lucide-react";
-import { useMemberListView } from "@/context/MemberListContext";
-import FamilyNodeCard from "./FamilyNodeCard";
-import TreeToolbar from "./TreeToolbar";
+import FamilyTreeNodeRenderer, {
+  TreeRenderContext
+} from '@/components/FamilyTreeNodeRenderer'
+import TreeLinesStyle from '@/components/TreeLinesStyle'
+import { useMemberListView } from '@/context/useMemberListView'
+import { usePanZoom } from '@/hooks/usePanZoom'
+import { useI18n } from '@/lib/i18n/useI18n'
+import { Person, Relationship } from '@/types'
+import { createCollapseStore } from '@/utils/treeCollapseStore'
+import {
+  buildAdjacencyLists,
+  buildNodeChildrenMap,
+  computeAutoCollapsed,
+  equalizeNodeHeights,
+  getFilteredTreeData
+} from '@/utils/treeHelpers'
 
-import { buildAdjacencyLists, getFilteredTreeData } from "@/utils/treeHelpers";
+import TreeToolbar from './TreeToolbar'
 
-const DEFAULT_AUTO_COLLAPSE_LEVEL = 2;
+const DEFAULT_AUTO_COLLAPSE_LEVEL = 4
 
 export default function FamilyTree({
   personsMap,
   relationships,
   roots,
-  canEdit,
+  canEdit
 }: {
-  personsMap: Map<string, Person>;
-  relationships: Relationship[];
-  roots: Person[];
-  canEdit?: boolean;
+  personsMap: Map<string, Person>
+  relationships: Relationship[]
+  roots: Person[]
+  canEdit?: boolean
 }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [hideDaughtersInLaw, setHideDaughtersInLaw] = useState(false);
-  const [hideSonsInLaw, setHideSonsInLaw] = useState(false);
-  const [hideDaughters, setHideDaughters] = useState(false);
-  const [hideSons, setHideSons] = useState(false);
-  const [hideMales, setHideMales] = useState(false);
-  const [hideFemales, setHideFemales] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null)
+  const keyboardHintId = useId()
+  const [hideDaughtersInLaw, setHideDaughtersInLaw] = useState(false)
+  const [hideSonsInLaw, setHideSonsInLaw] = useState(false)
+  const [hideDaughters, setHideDaughters] = useState(false)
+  const [hideSons, setHideSons] = useState(false)
+  const [hideMales, setHideMales] = useState(false)
+  const [hideFemales, setHideFemales] = useState(false)
 
-  // Tập hợp các personId đang bị đóng (collapsed)
-  const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(new Set());
-  const [hideExpandButtons, setHideExpandButtons] = useState(false);
+  const [hideExpandButtons, setHideExpandButtons] = useState(false)
   const [autoCollapseLevel, setAutoCollapseLevel] = useState(
-    DEFAULT_AUTO_COLLAPSE_LEVEL,
-  );
+    DEFAULT_AUTO_COLLAPSE_LEVEL
+  )
 
-  const { showAvatar } = useMemberListView();
+  const treeRef = useRef<HTMLDivElement>(null)
+  // Unscaled size of the tree (transforms don't change offsetWidth/Height).
+  const [naturalSize, setNaturalSize] = useState<{
+    width: number
+    height: number
+  } | null>(null)
+
+  const { showAvatar } = useMemberListView()
+  const { t } = useI18n()
 
   const {
     scale,
     isPressed,
     isDragging,
     handlers: {
-      handleMouseDown,
-      handleMouseMove,
-      handleMouseUpOrLeave,
+      handlePointerDown,
+      handlePointerMove,
+      handlePointerUpOrLeave,
       handleClickCapture,
+      handleKeyDown,
       handleZoomIn,
       handleZoomOut,
-      handleResetZoom,
-    },
-  } = usePanZoom(containerRef);
+      handleResetZoom
+    }
+  } = usePanZoom(containerRef)
 
   // Center the scroll area horizontally
   const centerTree = useCallback(() => {
-    if (!containerRef.current) return;
-    const el = containerRef.current;
-    const inner = el.querySelector("#export-container");
+    if (!containerRef.current) return
+    const el = containerRef.current
+    const inner = el.querySelector('#export-container')
     if (inner) {
-      const innerRect = inner.getBoundingClientRect();
-      const containerRect = el.getBoundingClientRect();
+      const innerRect = inner.getBoundingClientRect()
+      const containerRect = el.getBoundingClientRect()
       el.scrollLeft +=
         innerRect.left +
         innerRect.width / 2 -
-        (containerRect.left + containerRect.width / 2);
+        (containerRect.left + containerRect.width / 2)
     } else {
-      el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+      el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
     }
-  }, []);
+  }, [])
 
+  const adj = useMemo(
+    () => buildAdjacencyLists(relationships, personsMap),
+    [relationships, personsMap]
+  )
+
+  const filters = useMemo(
+    () => ({
+      hideDaughtersInLaw,
+      hideSonsInLaw,
+      hideDaughters,
+      hideSons,
+      hideMales,
+      hideFemales
+    }),
+    [
+      hideDaughtersInLaw,
+      hideSonsInLaw,
+      hideDaughters,
+      hideSons,
+      hideMales,
+      hideFemales
+    ]
+  )
+
+  const getTreeData = useCallback(
+    (personId: string) =>
+      getFilteredTreeData(personId, personsMap, adj, filters),
+    [personsMap, adj, filters]
+  )
+
+  // Branches from `autoCollapseLevel` down start collapsed. This is computed
+  // synchronously so the first paint never renders the whole (possibly huge)
+  // tree before collapsing it.
+  const autoCollapsed = useMemo(
+    () =>
+      computeAutoCollapsed(roots, buildNodeChildrenMap(adj), autoCollapseLevel),
+    [roots, adj, autoCollapseLevel]
+  )
+
+  // Manual expand/collapse toggles, reset whenever the automatic baseline
+  // changes. Each node subscribes to its own branch (see treeCollapseStore).
+  const [collapseStore] = useState(createCollapseStore)
+  const getCollapsed = () => collapseStore.collapsed(autoCollapsed)
+  const collapsedNodes = useSyncExternalStore(
+    collapseStore.subscribe,
+    getCollapsed,
+    getCollapsed
+  )
+
+  // The toggle button just pressed and where it was on screen: after the
+  // tree re-lays out, the canvas scrolls so it stays under the pointer.
+  const toggleAnchor = useRef<{ el: HTMLElement; x: number; y: number }>(null)
+
+  const toggleCollapse = useCallback(
+    (personId: string, button: HTMLElement) => {
+      const { left, top } = button.getBoundingClientRect()
+      toggleAnchor.current = { el: button, x: left, y: top }
+      collapseStore.toggle(personId, autoCollapsed)
+    },
+    [collapseStore, autoCollapsed]
+  )
+
+  // Center once the new layout has been committed
   useEffect(() => {
-    const equalizeHeights = () => {
-      if (!containerRef.current) return;
-      const nodes = containerRef.current.querySelectorAll(".node-container");
-      const levelMap: Record<string, HTMLElement[]> = {};
+    const raf = requestAnimationFrame(centerTree)
+    return () => cancelAnimationFrame(raf)
+  }, [autoCollapsed, centerTree])
 
-      nodes.forEach((node) => {
-        const level = node.getAttribute("data-level");
-        if (level != null) {
-          if (!levelMap[level]) levelMap[level] = [];
-          levelMap[level].push(node as HTMLElement);
-        }
-      });
-
-      Object.values(levelMap).forEach((levelNodes) => {
-        // Reset min-height first to get natural height
-        levelNodes.forEach((node) => {
-          const innerFlex = node.firstElementChild as HTMLElement;
-          if (innerFlex) innerFlex.style.minHeight = "0px";
-        });
-
-        let maxHeight = 0;
-        // Find the maximum height in this level
-        levelNodes.forEach((node) => {
-          const innerFlex = node.firstElementChild as HTMLElement;
-          if (innerFlex) {
-            maxHeight = Math.max(maxHeight, innerFlex.offsetHeight);
-          }
-        });
-
-        // Apply max height to all nodes in this level
-        levelNodes.forEach((node) => {
-          const innerFlex = node.firstElementChild as HTMLElement;
-          if (innerFlex && maxHeight > 0) {
-            innerFlex.style.minHeight = `${maxHeight}px`;
-          }
-        });
-      });
-    };
-
-    const timeoutId = setTimeout(equalizeHeights, 50);
-    window.addEventListener("resize", equalizeHeights);
-
-    return () => {
-      clearTimeout(timeoutId);
-      window.removeEventListener("resize", equalizeHeights);
-    };
+  // Before paint, so new rows never show at their own height first and the
+  // scaled box already has the new size when the toggle anchor is applied.
+  useLayoutEffect(() => {
+    const container = containerRef.current
+    const tree = treeRef.current
+    if (!container || !tree) return
+    equalizeNodeHeights(container)
+    const width = tree.offsetWidth
+    const height = tree.offsetHeight
+    setNaturalSize((prev) =>
+      prev && prev.width === width && prev.height === height
+        ? prev
+        : { width, height }
+    )
+    // `scale` is intentionally not a dependency: CSS transforms don't change
+    // layout heights, so zooming never needs a re-measure.
   }, [
     roots,
     personsMap,
     relationships,
     showAvatar,
-    scale,
     hideDaughtersInLaw,
     hideSonsInLaw,
     hideDaughters,
     hideSons,
     hideMales,
     hideFemales,
-    collapsedNodes,
-  ]);
+    collapsedNodes
+  ])
 
-  const adj = useMemo(
-    () => buildAdjacencyLists(relationships, personsMap),
-    [relationships, personsMap],
-  );
+  // Keep the pressed toggle where it was. Waits for the commit in which the
+  // scaled box has the tree's new size, still before anything is painted.
+  useLayoutEffect(() => {
+    const anchor = toggleAnchor.current
+    const container = containerRef.current
+    const tree = treeRef.current
+    if (!anchor || !container || !tree || !naturalSize) return
+    if (
+      naturalSize.width !== tree.offsetWidth ||
+      naturalSize.height !== tree.offsetHeight
+    )
+      return
+    toggleAnchor.current = null
+    if (!anchor.el.isConnected) return
+    const { left, top } = anchor.el.getBoundingClientRect()
+    container.scrollLeft += left - anchor.x
+    container.scrollTop += top - anchor.y
+  })
 
-  const getTreeData = (personId: string) =>
-    getFilteredTreeData(personId, personsMap, adj, {
-      hideDaughtersInLaw,
-      hideSonsInLaw,
-      hideDaughters,
-      hideSons,
-      hideMales,
-      hideFemales,
-    });
-
-  // Tự động đóng các nhánh từ đời autoCollapseLevel trở đi + căn giữa sau khi layout ổn định
   useEffect(() => {
-    const autoCollapsed = new Set<string>();
+    const equalizeHeights = () => {
+      if (containerRef.current) equalizeNodeHeights(containerRef.current)
+    }
 
-    const walk = (personId: string, visited: Set<string>, level: number) => {
-      if (visited.has(personId)) return;
-      visited.add(personId);
+    let frame = 0
+    const scheduleEqualize = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(equalizeHeights)
+    }
 
-      const data = getTreeData(personId);
-      if (!data.person) return;
+    window.addEventListener('resize', scheduleEqualize)
 
-      if (
-        autoCollapseLevel > 0 &&
-        level >= autoCollapseLevel &&
-        data.children.length > 0
-      ) {
-        autoCollapsed.add(personId);
-      }
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('resize', scheduleEqualize)
+    }
+  }, [])
 
-      data.children.forEach((child) =>
-        walk(child.id, new Set(visited), level + 1),
-      );
-    };
+  const handleCenter = centerTree
 
-    roots.forEach((root) => walk(root.id, new Set(), 0));
-    setCollapsedNodes(autoCollapsed);
-
-    // Double rAF: wait for React to re-render with collapsed state, then center
-    const raf = requestAnimationFrame(() => {
-      requestAnimationFrame(centerTree);
-    });
-    return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roots, personsMap, relationships, autoCollapseLevel]);
-
-  const toggleCollapse = useCallback((personId: string) => {
-    setCollapsedNodes((prev) => {
-      const next = new Set(prev);
-      if (next.has(personId)) {
-        next.delete(personId);
-      } else {
-        next.add(personId);
-      }
-      return next;
-    });
-  }, []);
-
-  const handleCenter = centerTree;
-
-  // Recursive function for rendering nodes
-  // Tracks visited IDs to prevent infinite loops from circular relationships
-  const renderTreeNode = (
-    personId: string,
-    visited: Set<string> = new Set(),
-    level: number = 0,
-  ): React.ReactNode => {
-    if (visited.has(personId)) return null; // cycle guard
-    visited.add(personId);
-
-    const data = getTreeData(personId);
-    if (!data.person) return null;
-
-    const hasChildren = data.children.length > 0;
-    const isCollapsed = collapsedNodes.has(personId);
-
-    return (
-      <li>
-        <div
-          className="node-container inline-flex flex-col items-center"
-          data-level={level}
-        >
-          {/* Main Person & Spouses Row */}
-          <div
-            className={`flex relative z-10 items-stretch h-full${showAvatar ? " bg-white rounded-2xl shadow-md border border-stone-200/80 transition-opacity" : ""}`}
-          >
-            <FamilyNodeCard person={data.person} level={level} />
-
-            {data.spouses.length > 0 &&
-              data.spouses.map((spouseData, idx) => (
-                <div key={spouseData.person.id} className="flex relative">
-                  <FamilyNodeCard
-                    isRingVisible={idx === 0}
-                    isPlusVisible={idx > 0}
-                    person={spouseData.person}
-                    role={spouseData.person.gender === "male" ? "Chồng" : "Vợ"}
-                    note={spouseData.note}
-                    level={level}
-                  />
-                </div>
-              ))}
-
-            {/* Expand/Collapse Toggle – centered on the row */}
-            {!hideExpandButtons && hasChildren && (
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  toggleCollapse(personId);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    toggleCollapse(personId);
-                  }
-                }}
-                className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-white border border-stone-200/80 rounded-full size-6 flex items-center justify-center shadow-md z-100 text-stone-500 hover:text-amber-600 hover:border-amber-300 transition-colors cursor-pointer"
-                title={isCollapsed ? "Mở rộng" : "Thu gọn"}
-              >
-                {isCollapsed ? (
-                  <Plus className="w-3.5 h-3.5" />
-                ) : (
-                  <Minus className="w-3.5 h-3.5" />
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Render Children (if any and not collapsed) */}
-        {hasChildren && !isCollapsed && (
-          <ul>
-            {data.children.map((child) => (
-              <React.Fragment key={child.id}>
-                {renderTreeNode(child.id, new Set(visited), level + 1)}
-              </React.Fragment>
-            ))}
-          </ul>
-        )}
-      </li>
-    );
-  };
+  const hasTree = roots.length > 0
+  useEffect(() => {
+    const el = treeRef.current
+    if (!el) return
+    const measure = () =>
+      setNaturalSize((prev) =>
+        prev && prev.width === el.offsetWidth && prev.height === el.offsetHeight
+          ? prev
+          : { width: el.offsetWidth, height: el.offsetHeight }
+      )
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasTree])
 
   if (roots.length === 0)
     return (
-      <div className="text-center p-10 text-stone-500">
-        Không tìm thấy dữ liệu.
-      </div>
-    );
+      <div className='p-10 text-center text-stone-500'>{t('noTreeData')}</div>
+    )
 
   return (
-    <div className="w-full h-full relative">
+    <div className='relative h-full w-full'>
       <TreeToolbar
         scale={scale}
         handleZoomIn={handleZoomIn}
@@ -327,115 +288,103 @@ export default function FamilyTree({
 
       <div
         ref={containerRef}
-        className={`w-full h-full overflow-auto bg-stone-50 ${isPressed ? "cursor-grabbing" : "cursor-grab"}`}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUpOrLeave}
-        onMouseLeave={handleMouseUpOrLeave}
+        role='group'
+        aria-label={t('treeCanvasLabel')}
+        aria-describedby={keyboardHintId}
+        className={`h-full w-full [touch-action:pan-x_pan-y] overflow-auto bg-stone-50 ${isPressed ? 'cursor-grabbing' : 'cursor-grab'}`}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          // Keyboard users get the same "release" affordance as mouse users:
+          // Escape cancels a grab/drag state on the canvas.
+          if (e.key === 'Escape') handlePointerUpOrLeave()
+          handleKeyDown(e)
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUpOrLeave}
+        onPointerCancel={handlePointerUpOrLeave}
+        onPointerLeave={handlePointerUpOrLeave}
         onClickCapture={handleClickCapture}
         onDragStart={(e) => e.preventDefault()} // Prevent browser default dragging of links/images
       >
-        {/* We use a style block to inject the CSS logic for the family tree lines */}
-        <style
-          dangerouslySetInnerHTML={{
-            __html: `
-        .css-tree ul {
-          padding-top: 30px; 
-          position: relative;
-          display: flex;
-          justify-content: center;
-          padding-left: 0;
-          user-select: none;
-        }
+        <TreeLinesStyle />
+        <span id={keyboardHintId} className='sr-only'>
+          {t('treeKeyboardHint')}
+        </span>
 
-        .css-tree li {
-          float: left; text-align: center;
-          list-style-type: none;
-          position: relative;
-          padding: 30px 5px 0 5px;
-        }
-
-        /* Connecting lines */
-        .css-tree li::before, .css-tree li::after {
-          content: '';
-          position: absolute; top: 0; right: 50%;
-          border-top: 2px solid #d6d3d1;
-          width: 50%; height: 30px;
-        }
-        .css-tree li::after {
-          right: auto; left: 50%;
-          border-left: 2px solid #d6d3d1;
-        }
-
-        /* Remove left-right connectors from elements without siblings */
-        .css-tree li:only-child::after {
-          display: none;
-        }
-        .css-tree li:only-child::before {
-          content: '';
-          position: absolute;
-          top: 0;
-          left: 50%;
-          border-left: 2px solid #d6d3d1;
-          width: 0;
-          height: 30px;
-        }
-
-        /* Remove top connector from first child */
-        .css-tree ul:first-child > li {
-          padding-top: 0px;
-        }
-        .css-tree ul:first-child > li::before {
-          display: none;
-        }
-
-        /* Remove left connector from first child and right connector from last child */
-        .css-tree li:first-child::before, .css-tree li:last-child::after {
-          border: 0 none;
-        }
-
-        /* Add back the vertical connector to the last nodes */
-        .css-tree li:last-child::before {
-          border-right: 2px solid #d6d3d1;
-          border-radius: 0 12px 0 0;
-        }
-        .css-tree li:first-child::after {
-          border-radius: 12px 0 0 0;
-        }
-
-        /* Downward connectors from parents */
-        .css-tree ul ul::before {
-          content: '';
-          position: absolute; top: 0; left: 50%;
-          border-left: 2px solid #d6d3d1;
-          width: 0; height: 30px;
-        }
-      `,
-          }}
-        />
-
-        {/* 
-        Use w-max to prevent wrapping and allow scrolling. 
-        mx-auto centers it if smaller than screen. 
-        p-8 adds padding inside scroll area.
+        {/*
+        The scaled box takes the tree's scaled size, so the scroll area always
+        matches what is drawn: nothing is cut off on the left when zoomed in
+        and no empty space is left when zoomed out. mx-auto centers it when it
+        is narrower than the screen.
       */}
         <div
-          id="export-container"
-          className={`w-max min-w-full mx-auto p-4 css-tree transition-all duration-200 ${isDragging ? "opacity-90" : ""}`}
-          style={{
-            transform: `scale(${scale})`,
-            transformOrigin: "top center",
-          }}
-        >
-          <ul>
-            {roots.map((root) => (
-              <React.Fragment key={root.id}>
-                {renderTreeNode(root.id)}
-              </React.Fragment>
-            ))}
-          </ul>
+          className='mx-auto'
+          style={
+            naturalSize
+              ? {
+                  width: naturalSize.width * scale,
+                  height: naturalSize.height * scale
+                }
+              : undefined
+          }>
+          <div
+            ref={treeRef}
+            id='export-container'
+            className={`css-tree w-max p-4 transition-opacity duration-200 ${isDragging ? 'opacity-90' : ''}`}
+            style={{
+              transform: `scale(${scale})`,
+              transformOrigin: 'top left'
+            }}>
+            <ul>
+              <MemoizedNodeTree
+                roots={roots}
+                getTreeData={getTreeData}
+                collapseStore={collapseStore}
+                autoCollapsed={autoCollapsed}
+                showAvatar={showAvatar}
+                hideExpandButtons={hideExpandButtons}
+                toggleCollapse={toggleCollapse}
+              />
+            </ul>
+          </div>
         </div>
       </div>
     </div>
-  );
+  )
+}
+
+// The node tree is memoized so zooming and panning (which only change
+// `scale` / drag state) and expand/collapse toggles (each node subscribes to
+// its own branch) never re-render thousands of nodes. It lives in its own
+// component so the memo is not re-evaluated on renders that early-return to
+// the empty state.
+function MemoizedNodeTree({
+  roots,
+  getTreeData,
+  collapseStore,
+  autoCollapsed,
+  showAvatar,
+  hideExpandButtons,
+  toggleCollapse
+}: { roots: Person[] } & TreeRenderContext) {
+  const ctx = useMemo(
+    () => ({
+      getTreeData,
+      collapseStore,
+      autoCollapsed,
+      showAvatar,
+      hideExpandButtons,
+      toggleCollapse
+    }),
+    [
+      getTreeData,
+      collapseStore,
+      autoCollapsed,
+      showAvatar,
+      hideExpandButtons,
+      toggleCollapse
+    ]
+  )
+  return <FamilyTreeNodeRenderer roots={roots} ctx={ctx} />
 }

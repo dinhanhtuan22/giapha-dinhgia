@@ -1,78 +1,110 @@
-import DeleteMemberButton from "@/components/DeleteMemberButton";
-import MemberDetailContent from "@/context/MemberDetailContent";
-import { getProfile, getSupabase } from "@/utils/supabase/queries";
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
-import { notFound } from "next/navigation";
+import { ArrowLeft } from 'lucide-react'
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+
+import DeleteMemberButton from '@/components/DeleteMemberButton'
+import MemberPhotoStrip from '@/components/MemberPhotoStrip'
+import PrintButton from '@/components/PrintButton'
+import ViewOnTreeLink from '@/components/ViewOnTreeLink'
+import MemberDetailContent from '@/context/MemberDetailContent'
+import { getServerTranslations } from '@/lib/i18n/server'
+import { loadMemberPhotos } from '@/utils/gallery'
+import { memberPrintTitle } from '@/utils/memberPrint'
+import { fetchPrivateDetails } from '@/utils/privateDetails'
+import {
+  getPersonById,
+  getProfile,
+  getSupabase
+} from '@/utils/supabase/queries'
+import { isUuid } from '@/utils/uuid'
 
 interface PageProps {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string }>
+}
+
+export async function generateMetadata({
+  params
+}: PageProps): Promise<Metadata> {
+  const [{ t }, { id }] = await Promise.all([getServerTranslations(), params])
+  if (!isUuid(id)) return { title: t('familyTree') }
+
+  // Same cached row as the page below: one persons query per visit.
+  const { person } = await getPersonById(id)
+
+  return { title: person?.full_name || t('familyTree') }
 }
 
 export default async function MemberDetailPage({ params }: PageProps) {
-  const { id } = await params;
+  const [{ t }, { id }, profile] = await Promise.all([
+    getServerTranslations(),
+    params,
+    getProfile()
+  ])
+  // A shortened or mistyped link is a 404, not a database error.
+  if (!isUuid(id)) notFound()
 
-  const profile = await getProfile();
+  const isAdmin = profile?.role === 'admin' && profile.is_active
+  const canEdit =
+    profile?.is_active === true &&
+    (profile.role === 'admin' || profile.role === 'editor')
 
-  const isAdmin = profile?.role === "admin";
-  const canEdit = profile?.role === "admin" || profile?.role === "editor";
-
-  const supabase = await getSupabase();
+  const supabase = await getSupabase()
 
   // Fetch Person Public Data
-  const { data: person, error } = await supabase
-    .from("persons")
-    .select("*")
-    .eq("id", id)
-    .single();
+  // A database error is thrown to the dashboard error page; only a missing
+  // row is a 404.
+  const { person, error } = await getPersonById(id)
 
-  if (error || !person) {
-    notFound();
-  }
+  if (error) throw error
+  if (!person) notFound()
 
   // Fetch Private Data if Admin
-  let privateData = null;
-  if (isAdmin) {
-    const { data } = await supabase
-      .from("person_details_private")
-      .select("*")
-      .eq("person_id", id)
-      .single();
-    privateData = data;
-  }
+  const [privateData, photos] = await Promise.all([
+    isAdmin ? fetchPrivateDetails(supabase, id) : null,
+    loadMemberPhotos(supabase, id)
+  ])
 
   return (
-    <div className="flex-1 w-full relative flex flex-col pb-8">
+    <div className='relative flex w-full flex-1 flex-col pb-8'>
       {/* Decorative background blurs */}
       {/* <div className="absolute -top-[20%] left-0 w-[500px] h-[500px] bg-amber-200/20 rounded-full blur-[120px] pointer-events-none" /> */}
       {/* <div className="absolute top-[40%] right-0 w-[400px] h-[400px] bg-stone-300/20 rounded-full blur-[100px] pointer-events-none" /> */}
 
-      <div className="w-full relative z-20 py-4 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <div className='relative z-20 mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8 print:hidden'>
+        <div className='flex items-center gap-3'>
           <Link
-            href="/dashboard/members"
-            className="p-2 -ml-2 text-stone-400 hover:text-stone-600 hover:bg-stone-100 rounded-full transition-colors"
-            title="Quay lại danh sách"
-          >
-            <ArrowLeft className="size-5" />
+            href='/dashboard/members'
+            className='-ml-2 rounded-full p-2 text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-600'
+            title={t('backToMembers')}>
+            <ArrowLeft className='size-5' />
           </Link>
-          <h1 className="title">Chi Tiết Thành Viên</h1>
+          <h1 className='title'>{t('memberDetails')}</h1>
         </div>
-        {canEdit && (
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
-            <Link
-              href={`/dashboard/members/${id}/edit`}
-              className="btn flex-1 sm:flex-none w-full sm:w-auto"
-            >
-              Chỉnh sửa
-            </Link>
-            <DeleteMemberButton memberId={id} className="flex-1 sm:flex-none" />
-          </div>
-        )}
+        <div className='flex w-full flex-wrap items-center gap-2.5 sm:w-auto sm:flex-nowrap'>
+          <ViewOnTreeLink
+            personId={id}
+            className='btn flex flex-1 items-center justify-center gap-2 sm:flex-none'
+          />
+          <PrintButton title={memberPrintTitle(person)} />
+          {canEdit && (
+            <>
+              <Link
+                href={`/dashboard/members/${id}/edit`}
+                className='btn w-full flex-1 sm:w-auto sm:flex-none'>
+                {t('editMember')}
+              </Link>
+              <DeleteMemberButton
+                memberId={id}
+                className='flex-1 sm:flex-none'
+              />
+            </>
+          )}
+        </div>
       </div>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 relative z-10 w-full flex-1">
-        <div className="bg-white/60 rounded-2xl shadow-sm border border-stone-200/60 overflow-hidden hover:shadow-md transition-shadow duration-300">
+      <main className='relative z-10 mx-auto w-full max-w-5xl flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8 print:max-w-none print:p-0'>
+        <div className='overflow-hidden rounded-2xl border border-stone-200/60 bg-white/60 transition-shadow duration-300 print:rounded-none print:border-0'>
           <MemberDetailContent
             person={person}
             privateData={privateData}
@@ -80,7 +112,12 @@ export default async function MemberDetailPage({ params }: PageProps) {
             canEdit={canEdit}
           />
         </div>
+        <MemberPhotoStrip
+          personId={id}
+          items={photos.items}
+          total={photos.total}
+        />
       </main>
     </div>
-  );
+  )
 }

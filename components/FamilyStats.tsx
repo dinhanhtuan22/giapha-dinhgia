@@ -1,298 +1,169 @@
-"use client";
+'use client'
 
-import { Person, Relationship } from "@/types";
-import { getZodiacAnimal, getZodiacSign } from "@/utils/dateHelpers";
-import { motion } from "framer-motion";
-import {
-  Crown,
-  Flower2,
-  Heart,
-  HeartOff,
-  Mars,
-  Moon,
-  Skull,
-  Star,
-  Users,
-  Venus,
-} from "lucide-react";
-import { useMemo } from "react";
+import { m } from 'framer-motion'
+import { Crown, Hourglass, Moon, Star, Users } from 'lucide-react'
+import Link from 'next/link'
+
+import StatCardsGrid from '@/components/StatCardsGrid'
+import { useI18n } from '@/lib/i18n/useI18n'
+import type { FamilyStatsResult, LifespanPerson } from '@/utils/familyStats'
 
 interface FamilyStatsProps {
-  persons: Person[];
-  relationships: Relationship[];
+  stats: FamilyStatsResult
 }
 
-interface StatCardProps {
-  label: string;
-  value: number;
-  total: number;
-  icon: React.ReactNode;
-  color: string;
-  delay?: number;
-}
-
-function StatCard({
-  label,
-  value,
-  total,
-  icon,
-  color,
-  delay = 0,
-}: StatCardProps) {
-  const pct = total > 0 ? Math.round((value / total) * 100) : 0;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay }}
-      className="bg-white/80 border border-stone-200/60 rounded-3xl p-5 shadow-soft hover:-translate-y-1 hover:shadow-soft-hover transition-all group relative overflow-hidden"
-    >
-      {/* Background glow */}
-      <div
-        className={`absolute -top-6 -right-6 size-24 rounded-full blur-2xl opacity-20 group-hover:opacity-30 transition-opacity ${color}`}
-      />
-
-      <div className="flex items-start justify-between mb-3 relative z-10">
-        <div className={`p-2.5 rounded-xl ${color} bg-opacity-10`}>{icon}</div>
-        <span className="text-xs font-semibold text-stone-400 bg-stone-100 px-2 py-1 rounded-full">
-          {pct}%
-        </span>
-      </div>
-
-      <p className="text-3xl font-bold text-stone-800 relative z-10">{value}</p>
-      <p className="text-sm font-medium text-stone-500 mt-0.5 relative z-10">
-        {label}
-      </p>
-
-      {/* Progress bar */}
-      <div className="mt-3 h-1.5 bg-stone-100 rounded-full overflow-hidden relative z-10">
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.7, delay: delay + 0.2, ease: "easeOut" }}
-          className={`h-full rounded-full ${color}`}
-        />
-      </div>
-    </motion.div>
-  );
-}
-
-// Generation breakdown row
 function GenerationRow({
   gen,
   count,
   max,
-  delay,
+  delay
 }: {
-  gen: number;
-  count: number;
-  max: number;
-  delay: number;
+  gen: number
+  count: number
+  max: number
+  delay: number
 }) {
-  const pct = max > 0 ? (count / max) * 100 : 0;
+  const { t } = useI18n()
+  const pct = max > 0 ? (count / max) * 100 : 0
   return (
-    <div className="flex items-center gap-3">
-      <span className="text-xs font-bold text-stone-500 w-14 shrink-0">
-        Đời {gen}
+    <div className='flex items-center gap-3'>
+      <span className='w-14 shrink-0 text-sm font-medium text-stone-500'>
+        {t('generationLabel', { generation: gen })}
       </span>
-      <div className="flex-1 h-2 bg-stone-100 rounded-full overflow-hidden">
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.6, delay, ease: "easeOut" }}
-          className="h-full bg-amber-400 rounded-full"
+      <div className='h-2 flex-1 overflow-hidden rounded-full bg-stone-100'>
+        <m.div
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: 0.6, delay, ease: 'easeOut' }}
+          style={{ width: `${pct}%` }}
+          className='h-full origin-left rounded-full bg-amber-400'
         />
       </div>
-      <span className="text-sm font-bold text-stone-700 w-8 text-right shrink-0">
+      <span className='w-8 shrink-0 text-right text-sm font-medium text-stone-700'>
         {count}
       </span>
     </div>
-  );
+  )
 }
 
-export default function FamilyStats({
-  persons,
-  relationships,
-}: FamilyStatsProps) {
-  const stats = useMemo(() => {
-    const total = persons.length;
+function LifespanPersonRow({
+  label,
+  person
+}: {
+  label: string
+  person: LifespanPerson | null
+}) {
+  const { t } = useI18n()
+  return (
+    <div>
+      <dt className='text-sm text-stone-500'>{label}</dt>
+      <dd className='mt-1 text-base font-semibold text-stone-800'>
+        {person ? (
+          <>
+            <Link
+              href={`/dashboard/members/${person.id}`}
+              className='text-amber-700 underline-offset-2 hover:underline'>
+              {person.name}
+            </Link>{' '}
+            <span className='font-normal text-stone-600'>
+              — {t('lifespanAge', { age: person.age })}
+            </span>
+          </>
+        ) : (
+          '—'
+        )}
+      </dd>
+    </div>
+  )
+}
 
-    // Gender
-    const male = persons.filter((p) => p.gender === "male").length;
-    const female = persons.filter((p) => p.gender === "female").length;
+function LifespanCard({ lifespan }: Pick<FamilyStatsResult, 'lifespan'>) {
+  const { t } = useI18n()
+  if (lifespan.counted === 0 && !lifespan.oldestLiving) return null
+  const maxAvg = Math.max(0, ...lifespan.byDecade.map((d) => d.average))
+  return (
+    <m.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, delay: 0.6 }}
+      className='card-feature'>
+      <h2 className='mb-5 flex items-center gap-2 text-base font-semibold text-stone-700'>
+        <Hourglass className='size-4 text-emerald-600' />
+        {t('lifespanTitle')}
+      </h2>
+      <dl className='grid grid-cols-1 gap-4 sm:grid-cols-3'>
+        <div>
+          <dt className='text-sm text-stone-500'>{t('lifespanAverage')}</dt>
+          <dd className='mt-1 text-base font-semibold text-stone-800'>
+            {lifespan.average != null
+              ? t('lifespanAge', { age: lifespan.average })
+              : '—'}
+          </dd>
+        </div>
+        <LifespanPersonRow
+          label={t('lifespanLongestLived')}
+          person={lifespan.longestLived}
+        />
+        <LifespanPersonRow
+          label={t('lifespanOldestLiving')}
+          person={lifespan.oldestLiving}
+        />
+      </dl>
+      {lifespan.byDecade.length > 0 && (
+        <>
+          <h3 className='mt-6 mb-3 text-sm font-semibold text-stone-600'>
+            {t('lifespanByDecade')}
+          </h3>
+          <div className='space-y-3'>
+            {lifespan.byDecade.map(({ decade, average, count }) => (
+              <div key={decade} className='flex items-center gap-3'>
+                <span className='w-14 shrink-0 text-sm font-medium text-stone-500'>
+                  {t('lifespanDecade', { decade })}
+                </span>
+                <div className='h-2 flex-1 overflow-hidden rounded-full bg-stone-100'>
+                  <div
+                    style={{
+                      width: `${maxAvg > 0 ? (average / maxAvg) * 100 : 0}%`
+                    }}
+                    className='h-full rounded-full bg-emerald-400'
+                  />
+                </div>
+                <span className='w-28 shrink-0 text-right text-sm text-stone-700'>
+                  {t('lifespanAge', { age: average })}{' '}
+                  <span className='text-stone-500'>({count})</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <p className='mt-4 text-sm text-stone-500 italic'>
+        {t('lifespanCountedHint', { count: lifespan.counted })}
+      </p>
+    </m.div>
+  )
+}
 
-    // In-laws
-    const daughtersInLaw = persons.filter(
-      (p) => p.is_in_law && p.gender === "female",
-    ).length;
-    const sonsInLaw = persons.filter(
-      (p) => p.is_in_law && p.gender === "male",
-    ).length;
-
-    // Deceased
-    const deceased = persons.filter((p) => p.is_deceased).length;
-
-    // First-born (con trưởng)
-    const firstBorn = persons.filter((p) => p.birth_order === 1).length;
-
-    // Married / unmarried (based on marriage relationships)
-    const marriedIds = new Set<string>();
-    relationships
-      .filter((r) => r.type === "marriage")
-      .forEach((r) => {
-        marriedIds.add(r.person_a);
-        marriedIds.add(r.person_b);
-      });
-    const married = persons.filter((p) => marriedIds.has(p.id)).length;
-    const unmarried = total - married;
-
-    // Generation breakdown
-    const genMap = new Map<number, number>();
-    const zodiacMap = new Map<string, number>();
-    const chineseZodiacMap = new Map<string, number>();
-
-    persons.forEach((p) => {
-      // Generations
-      if (p.generation != null) {
-        genMap.set(p.generation, (genMap.get(p.generation) ?? 0) + 1);
-      }
-
-      // Zodiac Signs
-      const zodiac = getZodiacSign(p.birth_day, p.birth_month);
-      if (zodiac) {
-        zodiacMap.set(zodiac, (zodiacMap.get(zodiac) ?? 0) + 1);
-      }
-
-      // Chinese Zodiac
-      const chineseZodiac = getZodiacAnimal(
-        p.birth_year,
-        p.birth_month,
-        p.birth_day,
-      );
-      if (chineseZodiac) {
-        chineseZodiacMap.set(
-          chineseZodiac,
-          (chineseZodiacMap.get(chineseZodiac) ?? 0) + 1,
-        );
-      }
-    });
-
-    const generationBreakdown = Array.from(genMap.entries())
-      .sort(([a], [b]) => a - b)
-      .map(([gen, count]) => ({ gen, count }));
-
-    const zodiacBreakdown = Array.from(zodiacMap.entries())
-      .sort((a, b) => b[1] - a[1]) // Sort by count descending
-      .map(([name, count]) => ({ name, count }));
-
-    const chineseZodiacBreakdown = Array.from(chineseZodiacMap.entries())
-      .sort((a, b) => b[1] - a[1]) // Sort by count descending
-      .map(([name, count]) => ({ name, count }));
-
-    return {
-      total,
-      male,
-      female,
-      daughtersInLaw,
-      sonsInLaw,
-      deceased,
-      firstBorn,
-      married,
-      unmarried,
-      generationBreakdown,
-      zodiacBreakdown,
-      chineseZodiacBreakdown,
-    };
-  }, [persons, relationships]);
-
-  const cards = [
-    {
-      label: "Tổng thành viên",
-      value: stats.total,
-      icon: <Users className="size-5 text-stone-600" />,
-      color: "bg-stone-400",
-    },
-    {
-      label: "Nam",
-      value: stats.male,
-      icon: <Mars className="size-5 text-blue-600" />,
-      color: "bg-blue-400",
-    },
-    {
-      label: "Nữ",
-      value: stats.female,
-      icon: <Venus className="size-5 text-pink-500" />,
-      color: "bg-pink-400",
-    },
-    {
-      label: "Con dâu",
-      value: stats.daughtersInLaw,
-      icon: <Flower2 className="size-5 text-rose-500" />,
-      color: "bg-rose-400",
-    },
-    {
-      label: "Con rể",
-      value: stats.sonsInLaw,
-      icon: <Users className="size-5 text-indigo-500" />,
-      color: "bg-indigo-400",
-    },
-    {
-      label: "Đã kết hôn",
-      value: stats.married,
-      icon: <Heart className="size-5 text-red-500" />,
-      color: "bg-red-400",
-    },
-    {
-      label: "Chưa kết hôn",
-      value: stats.unmarried,
-      icon: <HeartOff className="size-5 text-stone-400" />,
-      color: "bg-stone-300",
-    },
-    {
-      label: "Đã mất",
-      value: stats.deceased,
-      icon: <Skull className="size-5 text-stone-500" />,
-      color: "bg-stone-400",
-    },
-    {
-      label: "Con trưởng",
-      value: stats.firstBorn,
-      icon: <Crown className="size-5 text-amber-500" />,
-      color: "bg-amber-400",
-    },
-  ];
+export default function FamilyStats({ stats }: FamilyStatsProps) {
+  const { t } = useI18n()
 
   return (
-    <div className="space-y-8">
+    <div className='space-y-8'>
       {/* Stat Cards Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-        {cards.map((card, i) => (
-          <StatCard
-            key={card.label}
-            label={card.label}
-            value={card.value}
-            total={stats.total}
-            icon={card.icon}
-            color={card.color}
-            delay={i * 0.06}
-          />
-        ))}
-      </div>
+      <StatCardsGrid stats={stats} />
 
       {/* Generation Breakdown */}
       {stats.generationBreakdown.length > 0 && (
-        <motion.div
+        <m.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.5 }}
-          className="card-feature"
-        >
-          <h2 className="text-base font-bold text-stone-700 mb-5 flex items-center gap-2">
-            <Crown className="size-4 text-amber-500" />
-            Phân bố theo thế hệ
+          className='card-feature'>
+          <h2 className='mb-5 flex items-center gap-2 text-base font-semibold text-stone-700'>
+            <Crown className='size-4 text-amber-500' />
+            {t('generationDistribution')}
           </h2>
-          <div className="space-y-3">
+          <div className='space-y-3'>
             {stats.generationBreakdown.map(({ gen, count }, i) => (
               <GenerationRow
                 key={gen}
@@ -303,153 +174,170 @@ export default function FamilyStats({
               />
             ))}
           </div>
-          <p className="text-xs text-stone-400 mt-4 italic">
-            * Chỉ tính các thành viên đã được gán số thế hệ
+          <p className='mt-4 text-sm text-stone-500 italic'>
+            {t('generationAssignedHint')}
           </p>
-        </motion.div>
+        </m.div>
       )}
 
+      <LifespanCard lifespan={stats.lifespan} />
+
       {/* Gender ratio visual */}
-      <motion.div
+      <m.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.65 }}
-        className="bg-white/80 border border-stone-200/60 rounded-2xl p-6 shadow-sm"
-      >
-        <h2 className="text-base font-bold text-stone-700 mb-5 flex items-center gap-2">
-          <Users className="size-4 text-stone-500" />
-          Tỉ lệ giới tính
+        className='rounded-2xl border border-stone-200/60 bg-white/80 p-6'>
+        <h2 className='mb-5 flex items-center gap-2 text-base font-semibold text-stone-700'>
+          <Users className='size-4 text-stone-500' />
+          {t('genderRatio')}
         </h2>
-        <div className="flex h-5 rounded-full overflow-hidden gap-px">
+        <div className='flex h-5 gap-px overflow-hidden rounded-full'>
           {stats.total > 0 && (
             <>
-              <motion.div
+              <m.div
                 initial={{ flex: 0 }}
                 animate={{ flex: stats.male }}
                 transition={{ duration: 0.7, delay: 0.7 }}
-                className="bg-blue-400 flex items-center justify-center"
-                title={`Nam: ${stats.male}`}
+                className='flex items-center justify-center bg-blue-400'
+                title={`${t('male')}: ${stats.male}`}
               />
-              <motion.div
+              <m.div
                 initial={{ flex: 0 }}
                 animate={{ flex: stats.female }}
                 transition={{ duration: 0.7, delay: 0.7 }}
-                className="bg-pink-400 flex items-center justify-center"
-                title={`Nữ: ${stats.female}`}
+                className='flex items-center justify-center bg-pink-400'
+                title={`${t('female')}: ${stats.female}`}
               />
+              {stats.other > 0 && (
+                <m.div
+                  initial={{ flex: 0 }}
+                  animate={{ flex: stats.other }}
+                  transition={{ duration: 0.7, delay: 0.7 }}
+                  className='flex items-center justify-center bg-stone-400'
+                  title={`${t('otherGender')}: ${stats.other}`}
+                />
+              )}
             </>
           )}
         </div>
-        <div className="flex gap-6 mt-3 text-sm">
-          <span className="flex items-center gap-2 text-stone-600">
-            <span className="size-3 rounded-full bg-blue-400 inline-block" />
-            Nam — {stats.male} người (
+        <div className='mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm'>
+          <span className='flex items-center gap-2 text-stone-600'>
+            <span className='inline-block size-3 rounded-full bg-blue-400' />
+            {t('male')} — {t('peopleCount', { count: stats.male })} (
             {stats.total > 0 ? Math.round((stats.male / stats.total) * 100) : 0}
             %)
           </span>
-          <span className="flex items-center gap-2 text-stone-600">
-            <span className="size-3 rounded-full bg-pink-400 inline-block" />
-            Nữ — {stats.female} người (
+          <span className='flex items-center gap-2 text-stone-600'>
+            <span className='inline-block size-3 rounded-full bg-pink-400' />
+            {t('female')} — {t('peopleCount', { count: stats.female })} (
             {stats.total > 0
               ? Math.round((stats.female / stats.total) * 100)
               : 0}
             %)
           </span>
+          {stats.other > 0 && (
+            <span className='flex items-center gap-2 text-stone-600'>
+              <span className='inline-block size-3 rounded-full bg-stone-400' />
+              {t('otherGender')} — {t('peopleCount', { count: stats.other })} (
+              {Math.round((stats.other / stats.total) * 100)}%)
+            </span>
+          )}
         </div>
-      </motion.div>
+      </m.div>
 
       {/* Grid for Zodiacs */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div className='grid grid-cols-1 gap-8 md:grid-cols-2'>
         {/* Zodiac Breakdown */}
         {stats.zodiacBreakdown.length > 0 && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.8 }}
-            className="card-feature"
-          >
-            <h2 className="text-base font-bold text-stone-700 mb-5 flex items-center gap-2">
-              <Star className="size-4 text-purple-500" />
-              Cung hoàng đạo
+            className='card-feature'>
+            <h2 className='mb-5 flex items-center gap-2 text-base font-semibold text-stone-700'>
+              <Star className='size-4 text-purple-500' />
+              {t('zodiacSigns')}
             </h2>
-            <div className="space-y-3">
+            <div className='space-y-3'>
               {stats.zodiacBreakdown.map(({ name, count }, i) => {
-                const pct = stats.total > 0 ? (count / stats.total) * 100 : 0;
+                const pct = stats.total > 0 ? (count / stats.total) * 100 : 0
                 return (
-                  <div key={name} className="flex items-center gap-3">
-                    <span className="text-sm font-bold text-stone-500 w-24 shrink-0">
-                      {name}
+                  <div key={name} className='flex items-center gap-3'>
+                    <span className='w-24 shrink-0 text-sm font-medium text-stone-500'>
+                      {t(name)}
                     </span>
-                    <div className="flex-1 h-2 bg-stone-100 rounded-full overflow-hidden">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${pct}%` }}
+                    <div className='h-2 flex-1 overflow-hidden rounded-full bg-stone-100'>
+                      <m.div
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: 1 }}
+                        style={{ width: `${pct}%` }}
                         transition={{
                           duration: 0.6,
                           delay: 0.85 + i * 0.07,
-                          ease: "easeOut",
+                          ease: 'easeOut'
                         }}
-                        className="h-full bg-purple-400 rounded-full"
+                        className='h-full origin-left rounded-full bg-purple-400'
                       />
                     </div>
-                    <span className="text-sm font-bold text-stone-700 w-8 text-right shrink-0">
+                    <span className='w-8 shrink-0 text-right text-sm font-medium text-stone-700'>
                       {count}
                     </span>
                   </div>
-                );
+                )
               })}
             </div>
-            <p className="text-xs text-stone-400 mt-4 italic">
-              * Dự toán dựa trên ngày/tháng sinh dương lịch
+            <p className='mt-4 text-sm text-stone-500 italic'>
+              {t('zodiacSolarHint')}
             </p>
-          </motion.div>
+          </m.div>
         )}
 
         {/* Chinese Zodiac Breakdown */}
         {stats.chineseZodiacBreakdown.length > 0 && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.95 }}
-            className="card-feature"
-          >
-            <h2 className="text-base font-bold text-stone-700 mb-5 flex items-center gap-2">
-              <Moon className="size-4 text-orange-500" />
-              Con giáp
+            className='card-feature'>
+            <h2 className='mb-5 flex items-center gap-2 text-base font-semibold text-stone-700'>
+              <Moon className='size-4 text-orange-500' />
+              {t('chineseZodiac')}
             </h2>
-            <div className="space-y-3">
+            <div className='space-y-3'>
               {stats.chineseZodiacBreakdown.map(({ name, count }, i) => {
-                const pct = stats.total > 0 ? (count / stats.total) * 100 : 0;
+                const pct = stats.total > 0 ? (count / stats.total) * 100 : 0
                 return (
-                  <div key={name} className="flex items-center gap-3">
-                    <span className="text-sm font-bold text-stone-500 w-24 shrink-0">
-                      {name}
+                  <div key={name} className='flex items-center gap-3'>
+                    <span className='w-24 shrink-0 text-sm font-medium text-stone-500'>
+                      {t(name)}
                     </span>
-                    <div className="flex-1 h-2 bg-stone-100 rounded-full overflow-hidden">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${pct}%` }}
+                    <div className='h-2 flex-1 overflow-hidden rounded-full bg-stone-100'>
+                      <m.div
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: 1 }}
+                        style={{ width: `${pct}%` }}
                         transition={{
                           duration: 0.6,
                           delay: 1 + i * 0.07,
-                          ease: "easeOut",
+                          ease: 'easeOut'
                         }}
-                        className="h-full bg-orange-400 rounded-full"
+                        className='h-full origin-left rounded-full bg-orange-400'
                       />
                     </div>
-                    <span className="text-sm font-bold text-stone-700 w-8 text-right shrink-0">
+                    <span className='w-8 shrink-0 text-right text-sm font-medium text-stone-700'>
                       {count}
                     </span>
                   </div>
-                );
+                )
               })}
             </div>
-            <p className="text-xs text-stone-400 mt-4 italic">
-              * Dự toán dựa trên năm sinh âm lịch
+            <p className='mt-4 text-sm text-stone-500 italic'>
+              {t('chineseZodiacLunarHint')}
             </p>
-          </motion.div>
+          </m.div>
         )}
       </div>
     </div>
-  );
+  )
 }

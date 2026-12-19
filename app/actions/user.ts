@@ -1,86 +1,162 @@
-"use server";
+'use server'
 
-import { UserRole } from "@/types";
-import { getSupabase } from "@/utils/supabase/queries";
-import { revalidatePath } from "next/cache";
+import { revalidatePath } from 'next/cache'
 
-export async function changeUserRole(userId: string, newRole: UserRole) {
-  const supabase = await getSupabase();
-  const { error } = await supabase.rpc("set_user_role", {
-    target_user_id: userId,
-    new_role: newRole,
-  });
+import { getServerTranslations } from '@/lib/i18n/server'
+import { UserRole } from '@/types'
+import { notifyAdminIfPending } from '@/utils/approval-notification'
+import {
+  getIsAdmin,
+  getProfile,
+  getSupabase,
+  getUser
+} from '@/utils/supabase/queries'
+import {
+  knownUserAdminErrorKey,
+  UserAdminAction,
+  UserAdminDatabaseError,
+  userAdminErrorKey
+} from '@/utils/userAdminErrors'
 
-  if (error) {
-    console.error("Failed to change user role:", error);
-    return { error: error.message };
+// Called by the login page after a password sign-in or a sign-up that returns a
+// session (Supabase "Confirm email" off): those never pass through
+// /auth/callback, so this is where the administrators hear about the account.
+// Does nothing for active accounts; never fails the sign-in.
+export async function notifyAdminIfAccountPending(): Promise<void> {
+  try {
+    const [user, profile] = await Promise.all([getUser(), getProfile()])
+    await notifyAdminIfPending(user, profile)
+  } catch (error) {
+    console.error('Cannot notify administrators of a pending account:', error)
   }
-
-  revalidatePath("/dashboard/users");
-  return { success: true };
 }
 
-export async function deleteUser(userId: string) {
-  const supabase = await getSupabase();
-  const { error } = await supabase.rpc("delete_user", {
-    target_user_id: userId,
-  });
+// Same minimum as public.admin_create_user in docs/schema.sql.
+const MIN_PASSWORD_LENGTH = 8
 
-  if (error) {
-    console.error("Failed to delete user:", error);
-    return { error: error.message };
-  }
+type UserAdminResult = { error?: string; success?: boolean }
 
-  revalidatePath("/dashboard/users");
-  return { success: true };
+type Translate = Awaited<ReturnType<typeof getServerTranslations>>['t']
+
+// The database functions check public.is_admin() too; this check stops a
+// non-admin before any call reaches the database.
+async function checkAdmin() {
+  const [isAdmin, { t }] = await Promise.all([
+    getIsAdmin(),
+    getServerTranslations()
+  ])
+  return { isAdmin, t }
 }
 
-export async function adminCreateUser(formData: FormData) {
-  const email = formData.get("email")?.toString();
-  const password = formData.get("password")?.toString();
-  const role = formData.get("role")?.toString() || "member";
+function failure(
+  t: Translate,
+  action: UserAdminAction,
+  error: UserAdminDatabaseError,
+  logMessage: string
+): UserAdminResult {
+  if (!knownUserAdminErrorKey(error)) {
+    console.error(logMessage, error)
+  }
+  return { error: t(userAdminErrorKey(action, error)) }
+}
 
-  if (role !== "admin" && role !== "editor" && role !== "member") {
-    return { error: "Vai trò không hợp lệ." };
+export async function changeUserRole(
+  userId: string,
+  newRole: UserRole
+): Promise<UserAdminResult> {
+  const { isAdmin, t } = await checkAdmin()
+  if (!isAdmin) return { error: t('userAdminAccessDenied') }
+
+  const supabase = await getSupabase()
+  const { error } = await supabase.rpc('set_user_role', {
+    target_user_id: userId,
+    new_role: newRole
+  })
+
+  if (error) {
+    return failure(t, 'role', error, 'Failed to change user role:')
   }
 
-  const isActiveStr = formData.get("is_active")?.toString();
-  const isActive = isActiveStr === "false" ? false : true;
+  revalidatePath('/dashboard/users')
+  return { success: true }
+}
+
+export async function deleteUser(userId: string): Promise<UserAdminResult> {
+  const { isAdmin, t } = await checkAdmin()
+  if (!isAdmin) return { error: t('userAdminAccessDenied') }
+
+  const supabase = await getSupabase()
+  const { error } = await supabase.rpc('delete_user', {
+    target_user_id: userId
+  })
+
+  if (error) {
+    return failure(t, 'delete', error, 'Failed to delete user:')
+  }
+
+  revalidatePath('/dashboard/users')
+  return { success: true }
+}
+
+export async function adminCreateUser(
+  formData: FormData
+): Promise<UserAdminResult> {
+  const { isAdmin, t } = await checkAdmin()
+  if (!isAdmin) return { error: t('userAdminAccessDenied') }
+
+  const email = formData.get('email')?.toString()
+  const password = formData.get('password')?.toString()
+  const role = formData.get('role')?.toString() || 'member'
+
+  if (role !== 'admin' && role !== 'editor' && role !== 'member') {
+    return { error: t('invalidUserRole') }
+  }
+
+  const isActiveStr = formData.get('is_active')?.toString()
+  const isActive = isActiveStr === 'false' ? false : true
 
   if (!email || !password) {
-    return { error: "Email và mật khẩu là bắt buộc." };
+    return { error: t('emailPasswordRequired') }
   }
 
-  const supabase = await getSupabase();
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return { error: t('userAdminPasswordTooShort') }
+  }
 
-  const { error } = await supabase.rpc("admin_create_user", {
+  const supabase = await getSupabase()
+
+  const { error } = await supabase.rpc('admin_create_user', {
     new_email: email,
     new_password: password,
     new_role: role,
-    new_active: isActive,
-  });
+    new_active: isActive
+  })
 
   if (error) {
-    console.error("Failed to create user:", error);
-    return { error: error.message };
+    return failure(t, 'create', error, 'Failed to create user:')
   }
 
-  revalidatePath("/dashboard/users");
-  return { success: true };
+  revalidatePath('/dashboard/users')
+  return { success: true }
 }
 
-export async function toggleUserStatus(userId: string, newStatus: boolean) {
-  const supabase = await getSupabase();
-  const { error } = await supabase.rpc("set_user_active_status", {
+export async function toggleUserStatus(
+  userId: string,
+  newStatus: boolean
+): Promise<UserAdminResult> {
+  const { isAdmin, t } = await checkAdmin()
+  if (!isAdmin) return { error: t('userAdminAccessDenied') }
+
+  const supabase = await getSupabase()
+  const { error } = await supabase.rpc('set_user_active_status', {
     target_user_id: userId,
-    new_status: newStatus,
-  });
+    new_status: newStatus
+  })
 
   if (error) {
-    console.error("Failed to change user status:", error);
-    return { error: error.message };
+    return failure(t, 'status', error, 'Failed to change user status:')
   }
 
-  revalidatePath("/dashboard/users");
-  return { success: true };
+  revalidatePath('/dashboard/users')
+  return { success: true }
 }

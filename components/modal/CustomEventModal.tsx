@@ -1,452 +1,330 @@
-"use client";
+'use client'
 
-import { CustomEventRecord } from "@/utils/eventHelpers";
-import { createClient } from "@/utils/supabase/client";
-import { AnimatePresence, motion, Variants } from "framer-motion";
+import { AnimatePresence, m, Variants } from 'framer-motion'
+import { useEffect, useId, useMemo, useState } from 'react'
+
+import DiscardChangesDialog from '@/components/member/DiscardChangesDialog'
+import EventDateFields from '@/components/modal/EventDateFields'
+import EventErrorBanner from '@/components/modal/EventErrorBanner'
+import EventHeaderActions from '@/components/modal/EventHeaderActions'
+import EventModalFooter from '@/components/modal/EventModalFooter'
+import EventNameField from '@/components/modal/EventNameField'
+import EventRecurrenceField from '@/components/modal/EventRecurrenceField'
+import EventTextFields from '@/components/modal/EventTextFields'
+import { useModalA11y } from '@/hooks/useModalA11y'
+import { useI18n } from '@/lib/i18n/useI18n'
+import { resolveLunarEventDate } from '@/utils/customEventLunar'
 import {
-  AlertCircle,
-  AlignLeft,
-  Calendar as CalendarIcon,
-  Loader2,
-  MapPin,
-  Moon,
-  Sun,
-  X,
-} from "lucide-react";
-import { Lunar } from "lunar-javascript";
-import { useEffect, useState } from "react";
+  CustomEventNotAllowedError,
+  deleteCustomEvent,
+  saveCustomEvent
+} from '@/utils/customEventMutations'
+import {
+  CustomEventRecord,
+  CustomEventRecurrence,
+  defaultEventDate,
+  toRecurrence
+} from '@/utils/eventHelpers'
+import { isCustomEventFormDirty } from '@/utils/formDirty'
+import { TextTooLongError } from '@/utils/limits'
+import { createClient } from '@/utils/supabase/client'
 
 interface CustomEventModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSuccess: () => void;
-  eventToEdit?: CustomEventRecord | null;
+  isOpen: boolean
+  onClose: () => void
+  onSuccess: () => void
+  eventToEdit?: CustomEventRecord | null
 }
 
 export default function CustomEventModal({
   isOpen,
   onClose,
   onSuccess,
-  eventToEdit,
+  eventToEdit
 }: CustomEventModalProps) {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { t } = useI18n()
+  const titleId = useId()
+  const [loading, setLoading] = useState(false)
+  const [askDiscard, setAskDiscard] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  const [name, setName] = useState(eventToEdit?.name || "");
-  const [eventDate, setEventDate] = useState(eventToEdit?.event_date || "");
-  const [location, setLocation] = useState(eventToEdit?.location || "");
-  const [content, setContent] = useState(eventToEdit?.content || "");
+  const [name, setName] = useState(eventToEdit?.name || '')
+  const [eventDate, setEventDate] = useState(eventToEdit?.event_date || '')
+  const [location, setLocation] = useState(eventToEdit?.location || '')
+  const [content, setContent] = useState(eventToEdit?.content || '')
+  const [recurrence, setRecurrence] = useState<CustomEventRecurrence>(
+    toRecurrence(eventToEdit?.recurrence)
+  )
 
   // Lunar date mode
-  const [dateMode, setDateMode] = useState<"solar" | "lunar">("solar");
-  const [lunarDay, setLunarDay] = useState<number | "">("");
-  const [lunarMonth, setLunarMonth] = useState<number | "">("");
-  const [lunarYear, setLunarYear] = useState<number | "">("");
-  const [lunarConvertError, setLunarConvertError] = useState<string | null>(
-    null,
-  );
+  const [dateMode, setDateMode] = useState<'solar' | 'lunar'>('solar')
+  const [lunarDay, setLunarDay] = useState<number | ''>('')
+  const [lunarMonth, setLunarMonth] = useState<number | ''>('')
+  const [lunarYear, setLunarYear] = useState<number | ''>('')
+  const [lunarLeap, setLunarLeap] = useState(false)
+  // An incomplete lunar date is only flagged after a save attempt.
+  const [lunarSubmitted, setLunarSubmitted] = useState(false)
+
+  const lunarResult = useMemo(
+    () =>
+      resolveLunarEventDate({
+        day: lunarDay,
+        month: lunarMonth,
+        year: lunarYear,
+        leap: lunarLeap
+      }),
+    [lunarDay, lunarMonth, lunarYear, lunarLeap]
+  )
+  const lunarConvertError =
+    dateMode === 'lunar' &&
+    (lunarResult.status === 'invalid' ||
+      (lunarSubmitted && lunarResult.status === 'incomplete'))
+      ? t('lunarDateInvalid')
+      : null
+
+  const isDirty = isCustomEventFormDirty(
+    {
+      name,
+      eventDate,
+      location,
+      content,
+      recurrence,
+      dateMode,
+      lunarDay,
+      lunarMonth,
+      lunarYear
+    },
+    eventToEdit
+  )
+  // Esc, the backdrop and the close buttons ask first when there are changes.
+  const requestClose = () => {
+    if (loading) return
+    if (isDirty) setAskDiscard(true)
+    else onClose()
+  }
+  const dialogRef = useModalA11y(requestClose)
 
   useEffect(() => {
-    if (isOpen) {
+    const frame = requestAnimationFrame(() => {
+      if (!isOpen) return
       if (eventToEdit) {
-        setName(eventToEdit.name);
-        setEventDate(eventToEdit.event_date);
-        setLocation(eventToEdit.location || "");
-        setContent(eventToEdit.content || "");
+        setName(eventToEdit.name)
+        setEventDate(eventToEdit.event_date)
+        setLocation(eventToEdit.location || '')
+        setContent(eventToEdit.content || '')
+        setRecurrence(toRecurrence(eventToEdit.recurrence))
       } else {
-        setName("");
-        // Default to today
-        const now = new Date();
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, "0");
-        const d = String(now.getDate()).padStart(2, "0");
-        setEventDate(`${y}-${m}-${d}`);
-        setLocation("");
-        setContent("");
+        setName('')
+        setEventDate(defaultEventDate())
+        setLocation('')
+        setContent('')
+        setRecurrence('none')
       }
-      setError(null);
-      setDateMode("solar");
-      setLunarDay("");
-      setLunarMonth("");
-      setLunarYear("");
-      setLunarConvertError(null);
-    }
-  }, [isOpen, eventToEdit]);
+      setError(null)
+      setAskDiscard(false)
+      setDateMode('solar')
+      setLunarDay('')
+      setLunarMonth('')
+      setLunarYear('')
+      setLunarLeap(false)
+      setLunarSubmitted(false)
+    })
 
-  // Auto-convert lunar → solar when all 3 fields are filled
-  useEffect(() => {
-    if (
-      dateMode === "lunar" &&
-      lunarDay !== "" &&
-      lunarMonth !== "" &&
-      lunarYear !== "" &&
-      lunarYear > 100
-    ) {
-      try {
-        const lunar = Lunar.fromYmd(
-          lunarYear as number,
-          lunarMonth as number,
-          lunarDay as number,
-        );
-        const solar = lunar.getSolar();
-        const y = solar.getYear();
-        const m = String(solar.getMonth()).padStart(2, "0");
-        const d = String(solar.getDay()).padStart(2, "0");
-        setEventDate(`${y}-${m}-${d}`);
-        setLunarConvertError(null);
-      } catch {
-        setLunarConvertError("Ngày âm lịch không hợp lệ.");
-      }
-    }
-  }, [dateMode, lunarDay, lunarMonth, lunarYear]);
-
-  // Prevent background scrolling when modal is open
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
-    return () => {
-      document.body.style.overflow = "unset";
-    };
-  }, [isOpen]);
+    return () => cancelAnimationFrame(frame)
+  }, [isOpen, eventToEdit])
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
+    e.preventDefault()
+    let date = eventDate
+    if (dateMode === 'lunar') {
+      // Never save today's default date for a missing or impossible lunar date.
+      if (lunarResult.status !== 'ok') {
+        setLunarSubmitted(true)
+        return
+      }
+      date = lunarResult.date
+    }
+    setLoading(true)
+    setError(null)
 
     try {
-      const supabase = createClient();
+      const supabase = createClient()
       const payload = {
         name,
-        event_date: eventDate,
+        event_date: date,
         location: location || null,
         content: content || null,
-      };
-
-      let resultError;
-      if (eventToEdit) {
-        const { error: err } = await supabase
-          .from("custom_events")
-          .update(payload)
-          .eq("id", eventToEdit.id);
-        resultError = err;
-      } else {
-        const { error: err } = await supabase
-          .from("custom_events")
-          .insert([payload]);
-        resultError = err;
+        // Sent only when needed, so a database without the recurrence
+        // column (migration not run yet) still saves one-off events.
+        ...(recurrence !== 'none' || eventToEdit?.recurrence != null
+          ? { recurrence }
+          : {})
       }
 
-      if (resultError) throw resultError;
+      await saveCustomEvent(supabase, payload, eventToEdit?.id)
 
-      onSuccess();
-      onClose();
+      onSuccess()
+      onClose()
     } catch (err) {
-      console.error(err);
-      if (err instanceof Error) {
-        setError(err.message || "Đã xảy ra lỗi khi lưu sự kiện.");
+      console.error(err)
+      if (err instanceof CustomEventNotAllowedError) {
+        setError(t('eventNotAllowed'))
+      } else if (err instanceof TextTooLongError) {
+        setError(t('textTooLong', { field: t(err.label), max: err.max }))
+      } else if (err instanceof Error) {
+        setError(err.message || t('saveEventError'))
       } else {
-        setError("Đã xảy ra lỗi khi lưu sự kiện.");
+        setError(t('saveEventError'))
       }
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
+  }
 
   const handleDelete = async () => {
-    if (!eventToEdit) return;
-    if (!window.confirm("Bạn có chắc chắn muốn xoá sự kiện này?")) return;
+    if (!eventToEdit) return
+    if (!window.confirm(t('confirmDeleteEvent'))) return
 
-    setLoading(true);
-    setError(null);
+    setLoading(true)
+    setError(null)
     try {
-      const supabase = createClient();
-      const { error: err } = await supabase
-        .from("custom_events")
-        .delete()
-        .eq("id", eventToEdit.id);
+      const supabase = createClient()
+      await deleteCustomEvent(supabase, eventToEdit.id)
 
-      if (err) throw err;
-
-      onSuccess();
-      onClose();
+      onSuccess()
+      onClose()
     } catch (err) {
-      console.error(err);
-      if (err instanceof Error) {
-        setError(err.message || "Đã xảy ra lỗi khi xoá sự kiện.");
+      console.error(err)
+      if (err instanceof CustomEventNotAllowedError) {
+        setError(t('eventNotAllowed'))
+      } else if (err instanceof Error) {
+        setError(err.message || t('deleteEventError'))
       } else {
-        setError("Đã xảy ra lỗi khi xoá sự kiện.");
+        setError(t('deleteEventError'))
       }
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
+  }
 
   const formSectionVariants: Variants = {
     hidden: { opacity: 0, y: 10 },
     show: {
       opacity: 1,
       y: 0,
-      transition: { type: "spring", stiffness: 300, damping: 24 },
-    },
-  };
-
-  const inputClasses =
-    "bg-white text-stone-900 placeholder-stone-500 block w-full rounded-xl border border-stone-300 shadow-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 focus:bg-white text-sm px-4 py-3 transition-all outline-none!";
+      transition: { type: 'spring', stiffness: 300, damping: 24 }
+    }
+  }
 
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div
+        <m.dialog
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-100 flex items-center justify-center p-4 sm:p-6 bg-stone-900/40 backdrop-blur-sm"
-        >
+          ref={dialogRef}
+          aria-labelledby={titleId}
+          className='items-center justify-center bg-stone-900/40 p-4 backdrop-blur-sm outline-none open:flex sm:p-6'>
           {/* Click-away backdrop */}
-          <div className="absolute inset-0 cursor-pointer" onClick={onClose} />
+          <button
+            type='button'
+            aria-label={t('close')}
+            className='absolute inset-0 cursor-pointer'
+            onClick={requestClose}
+          />
 
           {/* Modal Content */}
-          <motion.div
+          <m.div
             initial={{ scale: 0.95, opacity: 0, y: 20 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.95, opacity: 0, y: 20 }}
-            transition={{ type: "spring", stiffness: 350, damping: 25 }}
-            className="relative bg-white/95 backdrop-blur-2xl rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col border border-stone-200"
-          >
-            {/* Sticky Header Actions */}
-            <div className="absolute top-4 right-4 sm:top-5 sm:right-5 z-20 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="size-10 flex items-center justify-center bg-stone-100/80 text-stone-600 rounded-full hover:bg-stone-200 hover:text-stone-900 shadow-sm border border-stone-200/50 transition-colors"
-                aria-label="Đóng"
-              >
-                <X className="size-5" />
-              </button>
-            </div>
+            transition={{ type: 'spring', stiffness: 350, damping: 25 }}
+            className='relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-stone-200 bg-white/95 backdrop-blur-2xl'>
+            <EventHeaderActions onClose={requestClose} />
 
-            <div className="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-8 pt-16 pb-8">
-              <h2 className="text-xl font-serif font-bold text-stone-800 mb-6">
-                {eventToEdit ? "Sửa Sự Kiện" : "Thêm Sự Kiện Tuỳ Chỉnh"}
+            <div className='custom-scrollbar flex-1 overflow-y-auto px-4 pt-16 pb-8 sm:px-8'>
+              <h2
+                id={titleId}
+                className='mb-6 font-serif text-xl font-semibold text-stone-800'>
+                {eventToEdit ? t('editEvent') : t('addCustomEvent')}
               </h2>
 
-              <AnimatePresence>
-                {error && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    className="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-sm font-medium flex items-start gap-3 shadow-sm"
-                  >
-                    <AlertCircle className="size-5 shrink-0 mt-0.5" />
-                    <p>{error}</p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <EventErrorBanner error={error} />
 
-              <form onSubmit={handleSubmit} className="space-y-6">
-                <motion.div
+              <form onSubmit={handleSubmit} className='space-y-6'>
+                <m.div
                   variants={formSectionVariants}
-                  initial="hidden"
-                  animate="show"
-                  className="bg-white/80 p-5 sm:p-6 rounded-2xl shadow-sm border border-stone-200/80 space-y-5"
-                >
-                  <div>
-                    <label className="block text-sm font-semibold text-stone-700 mb-1.5">
-                      Tên sự kiện <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      required
-                      type="text"
-                      className={inputClasses}
-                      placeholder="VD: Lễ Tảo Mộ Kỷ Tỵ"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                    />
-                  </div>
+                  initial='hidden'
+                  animate='show'
+                  className='space-y-5 rounded-2xl border border-stone-200/80 bg-white/80 p-5 sm:p-6'>
+                  <EventNameField name={name} onNameChange={setName} />
 
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-sm font-semibold text-stone-700">
-                        Ngày diễn ra <span className="text-red-500">*</span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDateMode((m) =>
-                            m === "solar" ? "lunar" : "solar",
-                          );
-                          setLunarConvertError(null);
-                        }}
-                        className="flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-amber-700 transition-colors px-2.5 py-1 rounded-lg bg-stone-50 hover:bg-amber-50 border border-stone-200/60"
-                      >
-                        {dateMode === "solar" ? (
-                          <>
-                            <Moon className="size-3" />
-                            Nhập Âm lịch
-                          </>
-                        ) : (
-                          <>
-                            <Sun className="size-3" />
-                            Nhập Dương lịch
-                          </>
-                        )}
-                      </button>
-                    </div>
+                  <EventDateFields
+                    dateMode={dateMode}
+                    onToggleMode={() => {
+                      if (dateMode === 'lunar' && lunarResult.status === 'ok') {
+                        setEventDate(lunarResult.date)
+                      }
+                      setDateMode(dateMode === 'solar' ? 'lunar' : 'solar')
+                      setLunarSubmitted(false)
+                    }}
+                    eventDate={eventDate}
+                    onEventDateChange={setEventDate}
+                    lunarDay={lunarDay}
+                    lunarMonth={lunarMonth}
+                    lunarYear={lunarYear}
+                    lunarLeap={lunarLeap}
+                    onLunarDayChange={setLunarDay}
+                    onLunarMonthChange={(value) => {
+                      setLunarMonth(value)
+                      setLunarLeap(false)
+                    }}
+                    onLunarYearChange={(value) => {
+                      setLunarYear(value)
+                      setLunarLeap(false)
+                    }}
+                    onLunarLeapChange={setLunarLeap}
+                    lunarSolarDate={
+                      lunarResult.status === 'ok' ? lunarResult.date : null
+                    }
+                    lunarConvertError={lunarConvertError}
+                  />
 
-                    {dateMode === "solar" ? (
-                      <div className="relative">
-                        <CalendarIcon className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-stone-400" />
-                        <input
-                          required
-                          type="date"
-                          className={`${inputClasses} pl-11`}
-                          value={eventDate}
-                          onChange={(e) => setEventDate(e.target.value)}
-                        />
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <div className="grid grid-cols-3 gap-3">
-                          <input
-                            type="number"
-                            placeholder="Ngày"
-                            min="1"
-                            max="30"
-                            value={lunarDay}
-                            onChange={(e) =>
-                              setLunarDay(
-                                e.target.value ? Number(e.target.value) : "",
-                              )
-                            }
-                            className={inputClasses}
-                          />
-                          <input
-                            type="number"
-                            placeholder="Tháng"
-                            min="1"
-                            max="12"
-                            value={lunarMonth}
-                            onChange={(e) =>
-                              setLunarMonth(
-                                e.target.value ? Number(e.target.value) : "",
-                              )
-                            }
-                            className={inputClasses}
-                          />
-                          <input
-                            type="number"
-                            placeholder="Năm"
-                            value={lunarYear}
-                            onChange={(e) =>
-                              setLunarYear(
-                                e.target.value ? Number(e.target.value) : "",
-                              )
-                            }
-                            className={inputClasses}
-                          />
-                        </div>
-                        {lunarConvertError && (
-                          <p className="text-xs text-rose-500 font-medium flex items-center gap-1">
-                            <AlertCircle className="size-3" />
-                            {lunarConvertError}
-                          </p>
-                        )}
-                        {eventDate && !lunarConvertError && (
-                          <p className="text-xs text-stone-500 flex items-center gap-1.5">
-                            <Sun className="size-3 text-amber-500" />
-                            Dương lịch:{" "}
-                            <span className="font-semibold text-stone-700">
-                              {eventDate.split("-").reverse().join("/")}
-                            </span>
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <EventRecurrenceField
+                    recurrence={recurrence}
+                    onRecurrenceChange={setRecurrence}
+                  />
 
-                  <div>
-                    <label className="block text-sm font-semibold text-stone-700 mb-1.5">
-                      Địa điểm
-                    </label>
-                    <div className="relative">
-                      <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-stone-400" />
-                      <input
-                        type="text"
-                        className={`${inputClasses} pl-11`}
-                        placeholder="VD: Nhà từ đường"
-                        value={location}
-                        onChange={(e) => setLocation(e.target.value)}
-                      />
-                    </div>
-                  </div>
+                  <EventTextFields
+                    location={location}
+                    content={content}
+                    onLocationChange={setLocation}
+                    onContentChange={setContent}
+                  />
+                </m.div>
 
-                  <div>
-                    <label className="block text-sm font-semibold text-stone-700 mb-1.5">
-                      Nội dung chi tiết
-                    </label>
-                    <div className="relative">
-                      <AlignLeft className="absolute left-4 top-4 size-4 text-stone-400" />
-                      <textarea
-                        rows={3}
-                        className={`${inputClasses} pl-11 resize-none custom-scrollbar`}
-                        placeholder="Ghi chú thêm về sự kiện..."
-                        value={content}
-                        onChange={(e) => setContent(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                </motion.div>
-
-                <motion.div
-                  variants={formSectionVariants}
-                  initial="hidden"
-                  animate="show"
-                  transition={{ delay: 0.1 }}
-                  className="flex flex-col-reverse sm:flex-row justify-between items-stretch sm:items-center gap-4 pt-4 sm:pt-6"
-                >
-                  {eventToEdit ? (
-                    <button
-                      type="button"
-                      onClick={handleDelete}
-                      disabled={loading}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-4 text-sm font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl disabled:opacity-50 border border-rose-200/50 w-full sm:w-auto hover:-translate-y-1 hover:shadow-soft-hover duration-300 transition-all"
-                    >
-                      Xoá sự kiện
-                    </button>
-                  ) : (
-                    <div className="hidden sm:block" /> /* Empty div to push right buttons to end on desktop */
-                  )}
-
-                  <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      disabled={loading}
-                      className="btn w-full sm:w-auto"
-                    >
-                      Huỷ bỏ
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="btn-primary w-full sm:w-auto"
-                    >
-                      {loading && <Loader2 className="size-4 animate-spin" />}
-                      {loading ? "Đang lưu..." : "Lưu sự kiện"}
-                    </button>
-                  </div>
-                </motion.div>
+                <EventModalFooter
+                  isEdit={Boolean(eventToEdit)}
+                  loading={loading}
+                  onDelete={handleDelete}
+                  onClose={requestClose}
+                />
               </form>
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+          {askDiscard && (
+            <DiscardChangesDialog
+              onKeepEditing={() => setAskDiscard(false)}
+              onDiscard={() => {
+                setAskDiscard(false)
+                onClose()
+              }}
+            />
+          )}
+        </m.dialog>
       )}
     </AnimatePresence>
-  );
+  )
 }

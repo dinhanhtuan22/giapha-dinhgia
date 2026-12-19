@@ -4,37 +4,39 @@
 
 # Gia Phả OS (Gia Phả Open Source)
 
+[Tiếng Việt](README.md) | [English](README.en.md)
+
 Đây là mã nguồn mở cho ứng dụng quản lý gia phả dòng họ, cung cấp giao diện trực quan để xem sơ đồ phả hệ, quản lý thành viên và tìm kiếm danh xưng.
 
 Dự án ra đời từ nhu cầu thực tế: cần một hệ thống Cloud để con cháu ở nhiều nơi có thể cùng cập nhật thông tin (kết hôn, sinh con...), thay vì phụ thuộc vào một máy cục bộ. Việc tự triển khai mã nguồn mở giúp gia đình bạn nắm trọn quyền kiểm soát dữ liệu nhạy cảm, thay vì phó mặc cho các dịch vụ bên thứ ba. Ban đầu mình chỉ làm cho gia đình sử dụng, nhưng vì được nhiều người quan tâm nên mình quyết định chia sẻ công khai.
 
 Phù hợp với người Việt Nam.
 
-## Mục lục
+## Tài liệu
 
-- [Các tính năng chính](#các-tính-năng-chính)
-- [Demo](#demo)
-- [Hình ảnh Giao diện](#hình-ảnh-giao-diện)
-- [Cài đặt và Chạy dự án](#cài-đặt-và-chạy-dự-án)
-  - [Cách 1: Deploy nhanh lên Vercel](#cách-1-deploy-nhanh-lên-vercel)
-  - [Cách 2: Chạy trên máy cá nhân](#cách-2-chạy-trên-máy-cá-nhân)
-- [Tài khoản đầu tiên](#tài-khoản-đầu-tiên)
-- [Xử lý lỗi khi đăng ký](#xử-lý-lỗi-khi-đăng-ký)
-- [Phân quyền người dùng (User Roles)](#phân-quyền-người-dùng-user-roles)
-- [Đóng góp (Contributing)](#đóng-góp-contributing)
-- [Tuyên bố từ chối trách nhiệm & Quyền riêng tư](#tuyên-bố-từ-chối-trách-nhiệm--quyền-riêng-tư)
-- [Giấy phép (License)](#giấy-phép-license)
+| Tài liệu                                       | Nội dung                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------- |
+| [Cài đặt](docs/vi/cai-dat.md)                  | Tạo database Supabase, deploy Vercel, chạy local, Docker, lỗi khi đăng ký |
+| [Tài khoản và đăng nhập](docs/vi/tai-khoan.md) | Tài khoản đầu tiên, duyệt tài khoản mới, email thông báo, Google/Facebook |
+| [Nâng cấp](docs/vi/nang-cap.md)                | Nâng cấp trong Dashboard, migration database, cập nhật source code        |
+| [Tính năng chi tiết](docs/vi/tinh-nang.md)     | Âm lịch và ngày giỗ, file .ics, kiểm tra dữ liệu, sao lưu, ảnh            |
+| [GEDCOM](docs/vi/gedcom.md)                    | Xuất/nhập GEDCOM với Gramps, MyHeritage và các chương trình khác          |
 
 ## Các tính năng chính
 
-- **Sơ đồ trực quan**: Xem gia phả dạng Cây (Tree) và Sơ đồ tư duy (Mindmap).
-- **Tìm danh xưng**: Tự động xác định cách gọi tên (Bác, Chú, Cô, Dì...) chính xác.
-- **Quản lý thành viên**: Lưu trữ thông tin, avatar và sắp xếp thứ tự nhánh dòng họ.
-- **Quản lý quan hệ**: Quản lý các mối quan hệ trong gia phả (hỗ trợ các trường hợp đặc biệt như đa thê, đa phu,...).
-- **Thống kê & Sự kiện**: Theo dõi ngày giỗ và các chỉ số nhân khẩu học của dòng họ.
-- **Sao lưu dữ liệu**: Xuất/nhập file JSON, CSV, GEDCOM để lưu trữ hoặc di chuyển dễ dàng.
-- **Bảo mật**: Phân quyền (Admin, Editor, Member) và bảo vệ dữ liệu bằng Supabase.
-- **Đa thiết bị**: Giao diện hiện đại, tối ưu cho cả máy tính và điện thoại.
+- **Sơ đồ trực quan**: xem gia phả dạng Cây, Sơ đồ tư duy (Mindmap) và Bong bóng; kéo, phóng to/thu nhỏ bằng chuột, cảm ứng hoặc bàn phím.
+- **Xuất ảnh và PDF**: xuất cây ra ảnh, PDF một trang hoặc PDF nhiều trang A4/A3 để in và dán ghép.
+- **Tìm danh xưng**: tự động xác định cách xưng hô (Bác, Chú, Cô, Dì...) giữa hai thành viên.
+- **Quản lý thành viên và quan hệ**: thông tin, ảnh đại diện, nơi an táng, thứ tự nhánh; hỗ trợ đa thê, đa phu, con nuôi. Bấm ⌘/Ctrl + K để tìm nhanh một thành viên.
+- **Kiểm tra dữ liệu**: cảnh báo quan hệ vô lý, ngày tháng sai và người có thể trùng; gộp hai hồ sơ trùng.
+- **Thống kê và sự kiện**: sinh nhật, ngày giỗ theo âm lịch Việt Nam, sự kiện tuỳ chỉnh, thống kê dòng họ; thêm tất cả vào Google/Apple Calendar bằng file .ics.
+- **In hồ sơ và Phả ký**: in hồ sơ một thành viên, hoặc in cả gia phả thành sách theo từng đời.
+- **Phòng trưng bày ảnh**: lưu ảnh gia đình, gắn thẻ thành viên có trong ảnh.
+- **Sao lưu và phục hồi**: xuất/nhập JSON, CSV, GEDCOM; thay toàn bộ cây hoặc thêm một nhánh vào cây hiện có.
+- **Bảo mật**: phân quyền Admin, Editor, Member; dữ liệu được bảo vệ bằng Supabase.
+- **Đa thiết bị, hai ngôn ngữ**: dùng tốt trên máy tính và điện thoại, chuyển giữa tiếng Việt và tiếng Anh, thêm được vào màn hình chính.
+
+Mô tả đầy đủ từng tính năng: [docs/vi/tinh-nang.md](docs/vi/tinh-nang.md).
 
 ## Demo
 
@@ -42,137 +44,59 @@ Phù hợp với người Việt Nam.
 - Tài khoản: `giaphaos@homielab.com`
 - Mật khẩu: `giaphaos`
 
-## Hình ảnh Giao diện
-
-![Dashboard](docs/screenshots/dashboard.png)
-
-![Danh sách](docs/screenshots/list.png)
+## Hình ảnh giao diện
 
 ![Sơ đồ cây](docs/screenshots/tree.png)
 
-![Mindmap](docs/screenshots/mindmap.png)
+![Tìm danh xưng](docs/screenshots/kinship.png)
 
-![Mindmap](docs/screenshots/stats.png)
+Xem thêm ảnh khác: [docs/screenshots/](docs/screenshots/)
 
-![Mindmap](docs/screenshots/kinship.png)
+## Cài đặt
 
-![Mindmap](docs/screenshots/events.png)
+Cách dễ nhất, khoảng 5 phút, không cần chép key hay chạy lệnh:
 
-More screenshots: [docs/screenshots/](docs/screenshots/)
+1. Bấm [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhomielab%2Fgiapha-os&project-name=giapha-os&repository-name=giapha-os&env=SITE_NAME&envDescription=T%C3%AAn+gia+ph%E1%BA%A3+hi%E1%BB%87n+tr%C3%AAn+trang+web%2C+v%C3%AD+d%E1%BB%A5%3A+Gia+ph%E1%BA%A3+h%E1%BB%8D+Nguy%E1%BB%85n&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22supabase%22%2C%22productSlug%22%3A%22supabase%22%7D%5D), đăng nhập Vercel (nên dùng tài khoản GitHub) và nhập tên gia phả.
+2. Ở bước **Supabase**, bấm tạo database mới. Vercel tự tạo database miễn phí và tự điền mọi cấu hình.
+3. Chờ deploy xong, mở trang web: trang **Khởi tạo cơ sở dữ liệu** hiện ra, bấm **Cài database**.
+4. Đăng ký tài khoản: người đăng ký đầu tiên tự động là **admin**.
 
-## Cài đặt và Chạy dự án
+Muốn người khác tự đăng ký được, làm thêm bước "Cho người khác đăng ký" trong hướng dẫn. Dùng project Supabase có sẵn, chạy trên máy cá nhân hoặc Docker: xem [docs/vi/cai-dat.md](docs/vi/cai-dat.md).
 
-Chỉ cần khoảng 10 -> 15 phút là bạn có thể tự dựng hệ thống gia phả cho gia đình mình.
+### Đăng nhập bằng Google và Facebook
 
----
+Bật Google hoặc Facebook trong Supabase (**Authentication → Sign In / Providers**), rồi thêm domain của bạn vào **Authentication → URL Configuration**. Chưa cấu hình thì đặt `NEXT_PUBLIC_DISABLE_SSO=true` và deploy lại. Hướng dẫn đầy đủ: [docs/vi/tai-khoan.md](docs/vi/tai-khoan.md#đăng-nhập-bằng-google-và-facebook).
 
-## 1. Tạo Database (Miễn phí với Supabase)
+### Hướng dẫn cập nhật source code
 
-1. Tạo tài khoản miễn phí tại https://github.com nếu chưa có.
-2. Tạo tài khoản miễn phí tại https://supabase.com nếu chưa có (khuyên dùng đăng ký bằng tài khoản GitHub cho nhanh).
-3. Tạo **New Project**. Đợi khoảng 1 -> 2 phút để hệ thống khởi tạo xong.
-4. Vào **Project Settings → API**, giữ lại 2 giá trị này để dùng ở bước tiếp theo:
-   - `Project URL`
-   - `Project API Keys`
+Khi trang `/dashboard/upgrade` báo source code đang cũ, hãy cập nhật **toàn bộ source code** lên bản mới nhất (không chỉ sửa số `version` trong `package.json`):
 
----
+- **Vercel**: đồng bộ branch đang deploy với `main` của `homielab/giapha-os` và chờ Vercel deploy xong.
+- **Máy cá nhân hoặc tự host**: `git pull --ff-only origin main`, `bun install`, `bun run build`, rồi khởi động lại ứng dụng. Với Docker, chạy lại `docker compose --env-file .env.local up -d --build`.
 
-## Cách 1: Deploy nhanh lên Vercel
+Sau đó vào `/dashboard/upgrade` để chạy các migration database còn thiếu. Nên sao lưu dữ liệu trước. Chi tiết từng migration: [docs/vi/nang-cap.md](docs/vi/nang-cap.md).
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhomielab%2Fgiapha-os&env=SITE_NAME,NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY)
+## Phân quyền người dùng
 
-1. Tạo tài khoản miễn phí tại https://vercel.com nếu chưa có (khuyên dùng đăng ký bằng tài khoản GitHub cho nhanh).
-2. Nhấn nút Deploy bên trên.
-3. Điền các biến môi trường đã lưu ở **bước 1**:
-   - `NEXT_PUBLIC_SUPABASE_URL` = `Project URL`
-   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY` = `Project API Keys`
-4. Nhấn **Deploy** và chờ 2 -> 3 phút.
+1. **Admin (Quản trị viên):** có toàn quyền đối với hệ thống.
+2. **Editor (Biên soạn):** thêm, sửa, xoá hồ sơ thành viên và các mối quan hệ.
+3. **Member (Thành viên):** xem sơ đồ gia phả và thống kê; thêm, sửa, xoá sự kiện do chính mình tạo.
 
-Bạn sẽ có một đường link website để sử dụng ngay.
+Tài khoản đăng ký sau người đầu tiên là **Member** và phải chờ admin duyệt. Xem [docs/vi/tai-khoan.md](docs/vi/tai-khoan.md).
 
----
+## Đóng góp
 
-## Cách 2: Chạy trên máy cá nhân
+Dự án hoan nghênh mọi báo lỗi (issues) và pull request. Xem hướng dẫn ở [CONTRIBUTING.md](CONTRIBUTING.md). Phát hiện lỗi bảo mật? Báo riêng theo [SECURITY.md](SECURITY.md), không mở issue công khai.
 
-Yêu cầu: máy đã cài [Node.js](https://nodejs.org/en) và [Bun](https://bun.sh/)
+## Tuyên bố từ chối trách nhiệm và quyền riêng tư
 
-1. Clone hoặc tải project về máy.
-2. Đổi tên file `.env.example` thành `.env.local`.
-3. Mở file `.env.local` và điền các giá trị đã lưu ở **bước 1**.
+> **Dự án này chỉ cung cấp mã nguồn. Tác giả không thu thập hay lưu trữ bất kỳ dữ liệu cá nhân nào.**
 
-```env
-NEXT_PUBLIC_SUPABASE_URL="https://your-project.supabase.co"
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY="your-anon-key"
-```
+- **Tự lưu trữ hoàn toàn:** toàn bộ dữ liệu gia phả (tên, ngày sinh, quan hệ, thông tin liên hệ...) nằm **trong tài khoản Supabase của chính bạn**. Tác giả dự án không có quyền truy cập vào database đó.
+- **Không thu thập dữ liệu:** mã nguồn không có analytics, tracking hay telemetry.
+- **Bạn kiểm soát dữ liệu của bạn:** bạn có thể xoá, xuất hoặc di chuyển dữ liệu bất cứ lúc nào.
+- **Demo công khai:** trang demo `giapha-os.homielab.com` dùng dữ liệu mẫu hư cấu. Không nhập thông tin cá nhân thật vào trang demo.
 
-4. Cài thư viện
+## Giấy phép
 
-```bash
-bun install
-```
-
-5. Chạy dự án
-
-```bash
-bun run dev
-```
-
-Mở trình duyệt và truy cập: `http://localhost:3000`
-
----
-
-## Tài khoản đầu tiên
-
-- Đăng ký tài khoản mới khi vào web lần đầu.
-- Người đăng ký đầu tiên sẽ tự động có quyền **admin**.
-- Các tài khoản đăng ký sau sẽ mặc định là **member**.
-
-## Xử lý lỗi khi đăng ký
-
-Sau khi cài đặt xong, nếu bạn gặp lỗi `Failed to fetch` khi đăng ký:
-
-**Nguyên nhân:** Supabase chặn các request từ domain chưa được thêm vào danh sách cho phép.
-
-**Cách khắc phục:**
-
-1. Vào [Supabase Dashboard](https://supabase.com/dashboard) → chọn Project của bạn.
-2. Vào **Authentication → URL Configuration**.
-3. Ở mục **Site URL**, điền URL chính của ứng dụng, ví dụ:
-   - Vercel: `https://giapha-os.vercel.app`
-   - Máy cá nhân: `http://localhost:3000`
-4. Ở mục **Redirect URLs**, nhấn **Add URL** và thêm:
-   - `https://giapha-os.vercel.app/**`
-   - `http://localhost:3000/**` (nếu chạy local)
-5. Nhấn **Save** và thử lại.
-
-> **Lưu ý:** Thay `giapha-os.vercel.app` bằng domain thực tế của bạn. Nếu dùng domain tùy chỉnh, hãy thêm cả domain đó vào danh sách.
-
----
-
-## Phân quyền người dùng (User Roles)
-
-Hệ thống có 3 cấp độ phân quyền để dễ dàng quản lý ai được phép cập nhật gia phả:
-
-1. **Admin (Quản trị viên):** Có toàn quyền đối với hệ thống.
-2. **Editor (Biên soạn):** Cho phép thêm, sửa, xóa thông tin hồ sơ và các mối quan hệ.
-3. **Member (Thành viên):** Chỉ có thể xem sơ đồ gia phả và các thống kê trực quan.
-
-## Đóng góp (Contributing)
-
-Dự án này là mã nguồn mở, hoan nghênh mọi đóng góp, báo cáo lỗi (issues) và yêu cầu sửa đổi (pull requests) để phát triển ứng dụng ngày càng tốt hơn.
-
-## Tuyên bố từ chối trách nhiệm & Quyền riêng tư
-
-> **Dự án này chỉ cung cấp mã nguồn (source code). Không có bất kỳ dữ liệu cá nhân nào được thu thập hay lưu trữ bởi tác giả.**
-
-- **Tự lưu trữ hoàn toàn (Self-hosted):** Khi bạn triển khai ứng dụng, toàn bộ dữ liệu gia phả (tên, ngày sinh, quan hệ, thông tin liên hệ...) được lưu trữ **trong tài khoản Supabase của chính bạn**. Tác giả dự án không có quyền truy cập vào database đó.
-
-- **Không thu thập dữ liệu:** Không có analytics, không có tracking, không có telemetry, không có bất kỳ hình thức thu thập thông tin người dùng nào được tích hợp trong mã nguồn.
-
-- **Bạn kiểm soát dữ liệu của bạn:** Mọi dữ liệu gia đình, thông tin thành viên đều nằm hoàn toàn trong cơ sở dữ liệu Supabase mà bạn tạo và quản lý. Bạn có thể xóa, xuất hoặc di chuyển dữ liệu bất cứ lúc nào.
-
-- **Demo công khai:** Trang demo tại `giapha-os.homielab.com` sử dụng dữ liệu mẫu hư cấu, không chứa thông tin của người thật. Không nên nhập thông tin cá nhân thật vào trang demo.
-
-## Giấy phép (License)
-
-Dự án được phân phối dưới giấy phép MIT.
+Dự án được phân phối dưới [giấy phép MIT](LICENSE). Copyright (c) 2026 HomieLab.
